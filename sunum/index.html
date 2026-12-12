@@ -6,26 +6,18 @@
   <title>Konuşan İHA — SUPERINTELLIGENCE</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter+Tight:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
       --bg: #f5f5f7;
-      --surface: #ffffff;
-      --field: #ededf0;
       --fg: #1d1d1f;
-      --fg-2: rgba(29, 29, 31, 0.72);
+      --fg-2: rgba(29, 29, 31, 0.78);
       --muted: #6e6e73;
-      --hairline: rgba(29, 29, 31, 0.1);
-      --border: #e5e5ea;
-      --tick: #c8c8ce;
-      --inv-bg: #000000;
-      --inv-fg: #f5f5f7;
-      --inv-muted: #98989d;
-      --inv-border: #2c2c2e;
-      --accent: #7c5cff;
-      --ok: #1f8a5b;
-      --danger: #d93848;
-      --sans: "Inter Tight", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+      --accent: #5b46e8;
+      --hairline: rgba(29, 29, 31, 0.11);
+      --field: #e8e8ed;
+      --margin: clamp(24px, 4.2vw, 64px);
+      --sans: "Inter Tight", -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
       --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
       --ease: cubic-bezier(0.16, 1, 0.3, 1);
     }
@@ -33,247 +25,261 @@
     * { box-sizing: border-box; }
     html, body {
       margin: 0;
-      background: var(--bg);
+      padding: 0;
+      background: #f5f5f7;
       color: var(--fg);
       font-family: var(--sans);
       font-feature-settings: "tnum" 1;
       -webkit-font-smoothing: antialiased;
       overflow-x: clip;
+      scrollbar-width: none;
     }
-    a { color: inherit; }
+    html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; }
     code { font-family: var(--mono); }
 
-    /* Arka planda sabit canlı sürü canvas'ı (Premotio story-scene yaklaşımı) */
-    #swarmBg {
+    /* Sanal kaydırma pisti — ekranda HİÇBİR kutu sayfa gibi yukarı/aşağı kaymaz */
+    .scroll-runway {
+      height: 2400vh;
+      width: 1px;
+      pointer-events: none;
+    }
+
+    /* Tek sabit 100vw × 100svh sunum sahnesi (Premotio .story__stage mimarisi) */
+    .story-stage {
       position: fixed;
       inset: 0;
       width: 100vw;
-      height: 100vh;
-      z-index: 0;
-      pointer-events: none;
-      transition: opacity 0.6s var(--ease);
+      height: 100svh;
+      overflow: hidden;
+      background: #f5f5f7;
+      isolation: isolate;
     }
 
-    /* Premotio tarzı sağ kenar hassas cetvel (scroll-ruler) */
-    .scroll-ruler {
+    /* KATMAN 0: Koyu 3B vitrin arka planları — Three.js kanvasının ARKASINDA durur,
+       böylece 3B İHA'lar vitrinin içinde %100 net, bulanıksız ve tam parlaklıkta uçar! */
+    .backdrop-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+    }
+    .bd-panel {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      visibility: hidden;
+      will-change: opacity;
+    }
+    .bd-panel.is-on { visibility: visible; }
+    .dark-well {
+      width: 100%;
+      height: 100%;
+      border-radius: 24px;
+      background:
+        radial-gradient(circle at 50% 42%, rgba(109, 85, 255, 0.2), transparent 64%),
+        radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px),
+        #0b0b0f;
+      background-size: 100% 100%, 24px 24px, 100% 100%;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.18);
+      will-change: transform;
+    }
+    .dark-well.prism {
+      border-radius: 26px;
+      box-shadow:
+        -5px 0 18px rgba(255, 72, 96, 0.18),
+        5px 0 18px rgba(76, 138, 255, 0.22),
+        0 28px 70px rgba(0, 0, 0, 0.2);
+    }
+
+    /* KATMAN 2: Tam ekran şeffaf Three.js 3B Sürü Sahnesi */
+    #glScene {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 2;
+      display: block;
+      pointer-events: none;
+    }
+
+    /* KATMAN 3: Tüm tipografi ve HUD sahneleri aynı 100svh alanında üst üste */
+    .scene {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      opacity: 0;
+      visibility: hidden;
+      will-change: opacity, transform;
+    }
+    .scene.is-on { visibility: visible; }
+    .scene.is-on .interactive { pointer-events: auto; }
+
+    /* Premotio sağ kenar dinamik hassas cetvel */
+    .edge-ruler {
       position: fixed;
-      right: 16px;
-      top: 50%;
-      transform: translateY(-50%);
+      top: 0;
+      bottom: 0;
+      right: 0;
       width: 18px;
-      height: 220px;
       z-index: 40;
       pointer-events: none;
     }
 
-    /* Premotio tarzı yüzen cam navigasyon hapı */
-    .top-nav {
+    /* Minimal sahne göstergesi hapı */
+    .deck-hud {
       position: fixed;
       top: 18px;
       left: 50%;
-      transform: translateX(-50%) translateY(-16px);
-      opacity: 0;
-      pointer-events: none;
-      z-index: 50;
-      height: 48px;
-      padding: 0 8px 0 18px;
+      transform: translateX(-50%) translateY(-12px);
+      z-index: 45;
+      height: 42px;
+      padding: 0 6px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.64);
+      background: rgba(255, 255, 255, 0.62);
       backdrop-filter: blur(14px) saturate(160%);
       -webkit-backdrop-filter: blur(14px) saturate(160%);
       border: 1px solid var(--hairline);
-      box-shadow: 0 8px 24px rgba(29, 29, 31, 0.08);
       display: flex;
       align-items: center;
-      gap: 14px;
-      transition: transform 0.5s var(--ease), opacity 0.4s var(--ease), background 0.4s, border-color 0.4s, color 0.4s;
+      gap: 2px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.4s var(--ease), transform 0.4s var(--ease), background 0.35s, border-color 0.35s;
     }
-    .top-nav.show {
+    .deck-hud.show {
       opacity: 1;
       transform: translateX(-50%) translateY(0);
       pointer-events: auto;
     }
-    .nav-brand {
-      font-weight: 600;
-      font-size: 14px;
-      letter-spacing: -0.01em;
-      text-decoration: none;
-      white-space: nowrap;
-    }
-    .nav-pills {
-      display: flex;
-      gap: 2px;
-      align-items: center;
-    }
-    .nav-pills button {
+    .deck-hud button {
       border: 0;
       background: transparent;
       color: var(--muted);
       font: 500 12px var(--sans);
-      padding: 6px 11px;
+      padding: 6px 12px;
       border-radius: 999px;
       cursor: pointer;
+      transition: color 0.22s, background 0.22s;
       white-space: nowrap;
-      transition: all 0.3s var(--ease);
     }
-    .nav-pills button:hover { color: var(--fg); }
-    .nav-pills button.on { background: var(--fg); color: #fff; }
-    .nav-cta {
-      text-decoration: none;
-      background: var(--fg);
-      color: #fff;
-      font: 500 12.5px var(--sans);
-      padding: 8px 15px;
-      border-radius: 999px;
-      white-space: nowrap;
-      transition: transform 0.25s var(--ease), opacity 0.25s;
+    .deck-hud button:hover { color: var(--fg); }
+    .deck-hud button.on { background: var(--fg); color: #fff; }
+    body.is-dark .deck-hud {
+      background: rgba(24, 24, 28, 0.72);
+      border-color: rgba(255, 255, 255, 0.14);
     }
-    .nav-cta:hover { opacity: 0.85; transform: translateY(-1px); }
+    body.is-dark .deck-hud button { color: #98989d; }
+    body.is-dark .deck-hud button.on { background: #fff; color: #000; }
 
-    body.on-dark .top-nav {
-      background: rgba(18, 18, 20, 0.72);
-      border-color: var(--inv-border);
-      color: var(--inv-fg);
-    }
-    body.on-dark .nav-pills button { color: var(--inv-muted); }
-    body.on-dark .nav-pills button.on { background: #fff; color: #000; }
-    body.on-dark .nav-cta { background: #fff; color: #000; }
-
-    /* ============================================================ STICKY STORY RUNWAY */
-    .runway {
-      position: relative;
-      z-index: 2;
-    }
-    .beat {
-      position: relative;
-      height: var(--vh, 220vh);
-    }
-    .stage {
-      position: sticky;
-      top: 0;
-      height: 100svh;
-      width: 100%;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      padding: 80px 56px 56px;
-    }
-
-    /* Premotio tipografi ölçeği */
-    .h1 {
+    /* Premotio Dev İsviçre Tipografisi */
+    .display-xl {
       margin: 0;
       font-weight: 500;
-      font-size: clamp(54px, 7.6vw, 114px);
-      line-height: 0.92;
-      letter-spacing: -0.03em;
-      text-align: center;
+      font-size: clamp(54px, 7vw, 102px);
+      line-height: 0.91;
+      letter-spacing: -0.032em;
     }
-    .h2 {
+    .display-lg {
       margin: 0;
       font-weight: 500;
-      font-size: clamp(36px, 4.6vw, 68px);
-      line-height: 0.98;
-      letter-spacing: -0.025em;
-      text-align: center;
-    }
-    .kicker {
-      font: 500 12.5px var(--mono);
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--muted);
-      margin-bottom: 18px;
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .kicker i {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: var(--fg);
-      display: inline-block;
+      font-size: clamp(42px, 5.1vw, 76px);
+      line-height: 0.94;
+      letter-spacing: -0.028em;
     }
 
-    /* Alt adım göstergesi */
-    .dots {
+    /* ============================================================ SAHNE 0: AÇILIŞ */
+    .hero-top {
       position: absolute;
-      bottom: 26px;
-      left: 50%;
-      transform: translateX(-50%);
+      top: clamp(54px, 8.6vh, 98px);
+      left: var(--margin);
+      right: var(--margin);
       display: flex;
-      gap: 6px;
-      z-index: 10;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 24px;
     }
-    .dots button {
-      border: 0;
-      padding: 0;
-      height: 4px;
-      width: 20px;
-      border-radius: 99px;
-      background: rgba(29, 29, 31, 0.16);
-      cursor: pointer;
-      transition: all 0.35s var(--ease);
-    }
-    .dots button.on { width: 44px; background: var(--fg); }
-    .beat.dark .dots button { background: rgba(255, 255, 255, 0.2); }
-    .beat.dark .dots button.on { background: #fff; }
-
-    /* ============================================================ BEAT 0: HERO (PREMOTIO STYLE) */
-    .beat-hero { height: 115vh; }
-    .hero-wrap {
-      position: relative;
-      width: 100%;
-      max-width: 1180px;
+    .hero-left { will-change: transform, opacity; }
+    .hero-right {
+      text-align: right;
       display: flex;
       flex-direction: column;
-      align-items: center;
-      gap: 30px;
+      align-items: flex-end;
+      will-change: transform, opacity;
     }
-    .hero-h1 {
-      color: var(--fg);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 8px;
-      user-select: none;
-    }
-    .hero-marquee-pill {
+    .paren-window {
       display: inline-flex;
+      align-items: baseline;
+      gap: 3px;
+    }
+    .paren-clip {
+      display: inline-block;
+      height: 0.98em;
+      overflow: hidden;
+      vertical-align: bottom;
+    }
+    .paren-track {
+      display: flex;
+      flex-direction: column;
+      animation: wordRoll 8s var(--ease) infinite;
+    }
+    .paren-track span {
+      height: 0.98em;
+      display: flex;
       align-items: center;
+      justify-content: flex-end;
+      color: var(--accent);
+    }
+    @keyframes wordRoll {
+      0%, 20% { transform: translateY(0); }
+      26%, 46% { transform: translateY(-0.98em); }
+      52%, 72% { transform: translateY(-1.96em); }
+      78%, 95% { transform: translateY(-2.94em); }
+      100% { transform: translateY(0); }
+    }
+
+    .hero-bottom {
+      position: absolute;
+      left: var(--margin);
+      right: var(--margin);
+      bottom: clamp(28px, 4.6vh, 46px);
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 24px;
+      will-change: transform, opacity;
+    }
+    .stagger-copy {
+      display: flex;
+      flex-direction: column;
       gap: 10px;
-      padding: 0 26px 6px;
-      border: 2px solid currentColor;
-      border-radius: 999px;
-      font-weight: 500;
+      font-size: 16px;
+      font-weight: 600;
+      line-height: 1.22;
+      color: var(--fg);
     }
-    .hero-sub {
-      margin: 0;
-      font-size: clamp(18px, 1.8vw, 24px);
-      font-weight: 400;
-      color: var(--muted);
-      letter-spacing: -0.01em;
-    }
+    .stagger-copy p { margin: 0; max-width: 21rem; }
+    .stagger-copy p:nth-child(2) { margin-left: 10.5rem; color: var(--muted); font-weight: 500; }
+
     .super-badge {
       display: inline-flex;
       align-items: baseline;
       gap: 14px;
       padding: 15px 34px;
       border-radius: 999px;
-      background: #0d0d10;
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      color: rgba(245, 245, 247, 0.72);
-      font: 400 clamp(14px, 1.25vw, 18px) var(--mono);
+      background: #0b0b0e;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: rgba(245, 245, 247, 0.74);
+      font: 400 clamp(14px, 1.15vw, 17px) var(--mono);
       letter-spacing: 0.14em;
-      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.18), 0 0 36px rgba(124, 92, 255, 0.22);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.18);
     }
     .super-badge b {
       font-family: var(--sans);
       font-weight: 700;
-      font-size: clamp(20px, 2.2vw, 32px);
+      font-size: clamp(20px, 2.05vw, 30px);
       letter-spacing: 0.18em;
-      background: linear-gradient(110deg, #fff 0%, #dcd4ff 32%, #9d85ff 52%, #fff 74%, #dcd4ff 100%);
+      background: linear-gradient(110deg, #fff 0%, #dcd4ff 32%, #9a82ff 52%, #fff 74%, #dcd4ff 100%);
       background-size: 240% 100%;
       -webkit-background-clip: text;
       background-clip: text;
@@ -281,1054 +287,1629 @@
       animation: sheen 3.8s linear infinite;
     }
     @keyframes sheen { to { background-position: 240% 50%; } }
-    .hero-cue {
+
+    /* ============================================================ SAHNE 1: PROBLEM */
+    .asym-right {
       position: absolute;
-      bottom: 28px;
+      top: 50%;
+      right: var(--margin);
+      width: min(36rem, 45vw);
+      transform: translateY(-50%);
+      display: flex;
+      flex-direction: column;
+      gap: 26px;
+      will-change: transform, opacity;
+    }
+    .kicker-pill {
+      width: fit-content;
+      font: 600 11.5px var(--mono);
+      letter-spacing: 0.14em;
+      padding: 6px 13px;
+      border-radius: 999px;
+      background: var(--field);
+      color: var(--fg);
+    }
+    .step-lines {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      font-size: 17px;
+      line-height: 1.36;
+    }
+    .step-lines p { margin: 0; max-width: 20rem; font-weight: 600; }
+    .step-lines p:nth-child(2) { margin-left: 7.5rem; color: var(--muted); font-weight: 500; }
+
+    .load-meter {
+      margin-top: 4px;
+      max-width: 380px;
+      height: 52px;
+      border-radius: 999px;
+      background: #e7e7ec;
+      padding: 6px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+    }
+    .load-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: #d93848;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      font: 600 12.5px var(--mono);
+      min-width: 170px;
+      will-change: width;
+    }
+
+    /* Sol taraftaki 3B kaos sürüsünün üstünde yüzen minimal telemetri etiketleri */
+    .chaos-tags {
+      position: absolute;
+      left: var(--margin);
+      bottom: clamp(34px, 6vh, 58px);
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .chaos-tags span {
+      font: 500 12px var(--mono);
+      padding: 7px 13px;
+      border-radius: 999px;
+      background: rgba(217, 56, 72, 0.1);
+      border: 1px solid rgba(217, 56, 72, 0.26);
+      color: #b82232;
+    }
+
+    /* ============================================================ SAHNE 2 & 5: YATAY KİNETİK KESİŞ (.shortcut) */
+    .ride-wrap {
+      display: flex;
+      align-items: center;
+      height: 100%;
+      width: 100%;
+    }
+    .ride-line {
+      white-space: nowrap;
+      font-weight: 500;
+      font-size: clamp(54px, 6.8vw, 102px);
+      line-height: 0.94;
+      letter-spacing: -0.032em;
+      will-change: transform;
+      padding: 0 6vw;
+    }
+    .ride-line em {
+      font-style: normal;
+      color: var(--accent);
+    }
+
+    /* ============================================================ SAHNE 3: DETERMİNİSTİK DİL & 8 BAYT (.customization) */
+    .workbench {
+      position: absolute;
+      inset: 70px var(--margin) 46px;
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: clamp(28px, 4vw, 54px);
+      align-items: center;
+    }
+    /* Şeffaf çerçeve kabuğu (arka planı Katman 0'da, ortasında Katman 2'deki 3B üçgen net parlar) */
+    .wb-window {
+      position: relative;
+      width: 100%;
+      height: min(610px, 75svh);
+      border-radius: 24px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 24px 26px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      color: #f5f5f7;
+      overflow: hidden;
+      will-change: transform;
+    }
+    .wb-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font: 500 12px var(--mono);
+      color: #a1a1aa;
+      letter-spacing: 0.08em;
+    }
+    .wb-live-dot {
       display: inline-flex;
       align-items: center;
       gap: 8px;
+      color: #f5f5f7;
+    }
+    .wb-live-dot i {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #4ade80;
+      box-shadow: 0 0 12px #4ade80;
+    }
+    /* Bu boş yuvanın tam merkezine Three.js 3B Üçgen Sürüsü yerleşir */
+    .wb-3d-slot {
+      flex: 1;
+      min-height: 180px;
+    }
+    .wb-sentence-box {
+      background: rgba(16, 16, 22, 0.82);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 18px;
+      padding: 18px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .wb-code {
+      font: 600 clamp(16px, 1.9vw, 25px) var(--mono);
+      letter-spacing: -0.02em;
+      color: #ffffff;
+    }
+    .wb-code .tk-hdr { color: #93c5fd; }
+    .wb-code .tk-vrb { color: #c4b5fd; }
+    .wb-code .tk-crd { color: #6ee7b7; }
+    .wb-code .tk-alt { color: #fde68a; }
+    .wb-meaning {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 14.5px;
+      color: #a1a1aa;
+    }
+    .wb-meaning b {
+      font-size: clamp(17px, 1.75vw, 23px);
+      color: #c4b5fd;
+      letter-spacing: -0.01em;
+    }
+    .bit-strip {
+      display: grid;
+      grid-template-columns: 7fr 4fr 18fr 11fr 24fr;
+      gap: 4px;
+      font: 500 10.5px var(--mono);
+    }
+    .bit-strip span {
+      padding: 5px 6px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #d4d4d8;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Sağ dikey cetvel + maskeli sürekli kayan adımlar */
+    .wb-steps-wrap {
+      display: flex;
+      gap: 20px;
+      align-items: center;
+      height: min(500px, 70svh);
+    }
+    .mini-ruler {
+      width: 14px;
+      height: 100%;
+      flex-shrink: 0;
+      background-image: repeating-linear-gradient(
+        to bottom,
+        #c4c4cc 0,
+        #c4c4cc 1.5px,
+        transparent 1.5px,
+        transparent 11px
+      );
+      opacity: 0.75;
+    }
+    .wb-mask {
+      position: relative;
+      height: 100%;
+      flex: 1;
+      overflow: hidden;
+      -webkit-mask-image: linear-gradient(transparent 0%, #000 15%, #000 85%, transparent 100%);
+      mask-image: linear-gradient(transparent 0%, #000 15%, #000 85%, transparent 100%);
+    }
+    .wb-list {
+      display: flex;
+      flex-direction: column;
+      gap: 46px;
+      padding: 115px 0;
+      will-change: transform;
+    }
+    .wb-item {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      will-change: opacity;
+    }
+    .wb-num {
+      width: fit-content;
+      font: 600 11.5px var(--mono);
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: var(--field);
+      color: var(--fg);
+    }
+    .wb-item h3 {
+      margin: 0;
+      font-size: clamp(28px, 2.9vw, 40px);
+      font-weight: 500;
+      line-height: 1.04;
+      letter-spacing: -0.025em;
+    }
+    .wb-item p {
+      margin: 0;
+      font-size: 16px;
+      line-height: 1.44;
+      color: var(--muted);
+      max-width: 24rem;
+    }
+
+    .amount-pill {
+      margin-top: 6px;
+      position: relative;
+      width: 100%;
+      max-width: 350px;
+      height: 56px;
+      border-radius: 999px;
+      background: #e5e5ea;
+      padding: 6px;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+    }
+    .amount-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: #1d1d1f;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      font: 600 13px var(--mono);
+      min-width: 124px;
+      z-index: 2;
+      will-change: width;
+    }
+    .amount-ghost {
+      position: absolute;
+      right: 18px;
+      font: 500 12px var(--mono);
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    /* ============================================================ SAHNE 4: LLM KÖPRÜSÜ */
+    .llm-top {
+      position: absolute;
+      top: clamp(64px, 9.5vh, 106px);
+      left: var(--margin);
+      right: var(--margin);
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 24px;
+      will-change: transform, opacity;
+    }
+    .llm-top .ans {
+      color: var(--accent);
+    }
+    .llm-stage {
+      position: absolute;
+      left: var(--margin);
+      right: var(--margin);
+      bottom: clamp(46px, 8vh, 86px);
+      display: grid;
+      grid-template-columns: 1fr auto 1.2fr auto 1fr;
+      gap: 18px;
+      align-items: center;
+      will-change: transform, opacity;
+    }
+    .llm-card {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--hairline);
+      border-radius: 22px;
+      padding: 26px 26px;
+      box-shadow: 0 14px 36px rgba(29, 29, 31, 0.06);
+    }
+    .llm-card.core {
+      background: #0b0b0f;
+      color: #fff;
+      border-color: rgba(154, 130, 255, 0.35);
+      padding: 32px 30px;
+      box-shadow: 0 22px 54px rgba(91, 70, 232, 0.2);
+    }
+    .llm-card small {
+      display: block;
+      font: 600 11px var(--mono);
+      letter-spacing: 0.14em;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+    .llm-card.core small { color: #c4b5fd; }
+    .llm-card b {
+      display: block;
+      font-size: clamp(22px, 2.25vw, 32px);
+      font-weight: 500;
+      letter-spacing: -0.02em;
+    }
+    .llm-card span {
+      display: block;
+      margin-top: 7px;
       font: 500 13px var(--mono);
       color: var(--muted);
-      letter-spacing: 0.1em;
     }
-    .hero-cue span { display: inline-block; animation: bob 2s ease-in-out infinite; }
-    @keyframes bob { 50% { transform: translateY(5px); } }
+    .llm-card.core span { color: #a1a1aa; }
+    .llm-arrow { font-size: 28px; color: var(--fg); font-weight: 500; }
 
-    /* ============================================================ SUB-STEP LAYER ENGINE */
-    .sub-layer {
+    /* ============================================================ SAHNE 6 & 7: KİNETİK TAMBUR (.categories) */
+    .drum-scene {
+      position: absolute;
+      inset: 72px var(--margin) 46px;
+      display: grid;
+      grid-template-columns: 0.96fr 1.04fr;
+      gap: clamp(24px, 3.8vw, 52px);
+      align-items: center;
+    }
+    .scene-eyebrow {
+      position: absolute;
+      top: 26px;
+      left: var(--margin);
+      font: 600 11.5px var(--mono);
+      letter-spacing: 0.14em;
+      color: var(--muted);
+    }
+    .drum-col {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      height: min(540px, 72svh);
+    }
+    .drum-viewport {
+      position: relative;
+      flex: 1;
+      height: 100%;
+      overflow: hidden;
+      -webkit-mask-image: linear-gradient(transparent 0%, #000 18%, #000 82%, transparent 100%);
+      mask-image: linear-gradient(transparent 0%, #000 18%, #000 82%, transparent 100%);
+    }
+    .drum-arrow {
+      position: absolute;
+      left: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: clamp(40px, 4.6vw, 66px);
+      font-weight: 500;
+      line-height: 1;
+      color: var(--fg);
+      z-index: 2;
+      transition: color 0.25s;
+    }
+    .drum-arrow.danger { color: #d93848; }
+    .drum-track {
+      display: flex;
+      flex-direction: column;
+      will-change: transform;
+    }
+    .drum-row {
+      height: 112px;
+      display: flex;
+      align-items: center;
+      font-size: clamp(40px, 4.9vw, 72px);
+      font-weight: 500;
+      line-height: 0.96;
+      letter-spacing: -0.03em;
+      color: var(--fg);
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+      will-change: opacity, transform;
+    }
+    .drum-row.big {
+      height: 124px;
+      font-size: clamp(54px, 6.5vw, 94px);
+    }
+
+    /* Sağ prizma vitrin kabuğu (arka planı Katman 0'da, ortasında Katman 2'deki 3B İHA'lar net uçar) */
+    .prism-frame {
+      position: relative;
+      width: 100%;
+      height: min(600px, 74svh);
+      border-radius: 26px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 24px 28px;
+      color: #f5f5f7;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+    .pf-top-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .pf-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font: 600 11.5px var(--mono);
+      letter-spacing: 0.13em;
+      color: #c4b5fd;
+    }
+    .pf-head.bad { color: #ff8592; }
+    .pf-head.ok { color: #5eead4; }
+
+    /* LangGraph birbirine bağlı düğümler zinciri */
+    .node-chain {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(16, 16, 22, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 8px 10px;
+      border-radius: 14px;
+    }
+    .nc-pill {
+      flex: 1;
+      text-align: center;
+      font: 600 11px var(--mono);
+      padding: 7px 6px;
+      border-radius: 9px;
+      color: #8e8e98;
+      background: rgba(255, 255, 255, 0.04);
+      transition: background 0.25s, color 0.25s, box-shadow 0.25s;
+      white-space: nowrap;
+    }
+    .nc-pill.on {
+      background: #6d55ff;
+      color: #fff;
+      box-shadow: 0 0 18px rgba(109, 85, 255, 0.55);
+    }
+    .nc-pill.stop-on {
+      background: #d93848;
+      color: #fff;
+      box-shadow: 0 0 18px rgba(217, 56, 72, 0.55);
+    }
+    .nc-pill.done {
+      background: rgba(94, 234, 212, 0.16);
+      color: #5eead4;
+    }
+    .nc-edge {
+      font: 600 12px var(--mono);
+      color: #63636e;
+    }
+
+    /* Bu boş yuvanın tam merkezinde Three.js 3B İHA sürüsü canlı tepki verir */
+    .pf-3d-slot {
+      flex: 1;
+      min-height: 170px;
+    }
+
+    .pf-body {
+      background: rgba(16, 16, 22, 0.82);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 18px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+    .pf-title {
+      margin: 0;
+      font-size: clamp(21px, 2.15vw, 30px);
+      font-weight: 500;
+      line-height: 1.12;
+      letter-spacing: -0.022em;
+    }
+    .pf-code {
+      font: 500 13px var(--mono);
+      padding: 11px 14px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #fff;
+    }
+    .pf-code.bad {
+      background: rgba(217, 56, 72, 0.24);
+      border-color: rgba(255, 133, 146, 0.5);
+      color: #ffe4e7;
+    }
+    .pf-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .pf-tags span {
+      font: 500 11.5px var(--mono);
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      color: #e4e4e7;
+    }
+
+    /* ============================================================ SAHNE 8: KAPANIŞ */
+    .finale-center {
       position: absolute;
       inset: 0;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 80px 56px 76px;
-      opacity: 0;
-      transform: translateY(26px) scale(0.98);
-      pointer-events: none;
-      transition: opacity 0.6s var(--ease), transform 0.65s var(--ease);
-    }
-    .sub-layer.on {
-      opacity: 1;
-      transform: none;
-      pointer-events: auto;
-    }
-
-    /* ============================================================ BEAT 1: PROBLEM */
-    .chaos-tags {
-      margin-top: 34px;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 10px;
-      max-width: 780px;
-    }
-    .chaos-tags span {
-      font: 500 13px var(--mono);
-      padding: 9px 16px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.85);
-      border: 1px solid var(--hairline);
-      color: var(--fg-2);
-      box-shadow: 0 6px 18px rgba(29, 29, 31, 0.05);
-    }
-    .question-mark {
-      margin-top: 26px;
-      padding: 12px 24px;
-      border-radius: 999px;
-      background: var(--fg);
-      color: #fff;
-      font-size: 16px;
-      font-weight: 500;
-      letter-spacing: -0.01em;
-    }
-
-    /* ============================================================ BEAT 2: DETERMINISTIK DIL & 8 BAYT */
-    .code-stage {
-      width: 100%;
-      max-width: 960px;
-      background: #0b0b0e;
-      color: #f5f5f7;
-      border-radius: 26px;
-      padding: 42px 44px;
-      border: 1px solid #26262b;
-      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.22);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 24px;
       text-align: center;
-    }
-    .tsg-giant {
-      font: 600 clamp(20px, 2.9vw, 40px) var(--mono);
-      letter-spacing: -0.02em;
-      color: #fff;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      padding: 18px 28px;
-      border-radius: 16px;
-      width: 100%;
-    }
-    .tsg-eq {
-      display: inline-flex;
-      align-items: center;
-      gap: 16px;
-      font-size: clamp(22px, 2.8vw, 38px);
-      font-weight: 600;
-      letter-spacing: -0.02em;
-    }
-    .tsg-eq small {
-      font: 500 13px var(--mono);
-      color: var(--inv-muted);
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-    }
-    .tsg-eq em {
-      font-style: normal;
-      color: #a992ff;
-    }
-    .byte-meter {
-      width: 100%;
-      max-width: 820px;
-      background: rgba(255, 255, 255, 0.9);
-      backdrop-filter: blur(18px);
-      border: 1px solid var(--hairline);
-      border-radius: 26px;
-      padding: 36px 40px;
-      box-shadow: 0 18px 50px rgba(29, 29, 31, 0.08);
-      display: flex;
-      flex-direction: column;
-      gap: 22px;
-    }
-    .bm-row {
-      display: grid;
-      grid-template-columns: 92px 1fr;
-      align-items: center;
-      gap: 18px;
-    }
-    .bm-row label { font: 600 14px var(--mono); color: var(--muted); text-align: right; }
-    .bm-track { height: 50px; background: var(--field); border-radius: 999px; padding: 5px; }
-    .bm-bar {
-      height: 100%;
-      border-radius: 999px;
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      padding: 0 20px;
-      font: 600 15px var(--mono);
-      white-space: nowrap;
-      transition: width 0.9s var(--ease);
-    }
-    .bm-bar.json { background: #dcdce2; color: #55555c; width: 100%; }
-    .bm-bar.tsg { background: #000; color: #fff; min-width: 112px; justify-content: center; width: 14%; }
-    .bm-foot {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
-      padding-top: 8px;
-      border-top: 1px solid var(--hairline);
-      font: 500 13px var(--mono);
-      color: var(--muted);
-    }
-    .bm-foot b { color: var(--fg); }
-
-    /* ============================================================ BEAT 3: LLM KÖPRÜSÜ */
-    .bridge-card {
-      margin-top: 34px;
-      width: 100%;
-      max-width: 980px;
-      display: grid;
-      grid-template-columns: 1fr auto 1fr auto 1fr;
-      align-items: center;
-      gap: 14px;
-    }
-    .b-box {
-      background: rgba(255, 255, 255, 0.88);
-      backdrop-filter: blur(16px);
-      border: 1px solid var(--hairline);
-      border-radius: 22px;
-      padding: 28px 24px;
-      text-align: center;
-      box-shadow: 0 12px 32px rgba(29, 29, 31, 0.06);
-    }
-    .b-box.dark { background: #000; color: #fff; border-color: #2c2c2e; }
-    .b-box small { display: block; font: 600 11px var(--mono); letter-spacing: 0.14em; color: var(--muted); margin-bottom: 10px; }
-    .b-box.dark small { color: #a992ff; }
-    .b-box b { display: block; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; }
-    .b-box code { display: block; font-size: 13px; margin-top: 6px; color: var(--fg-2); }
-    .b-box.dark code { color: var(--inv-muted); }
-    .b-arr { font-size: 26px; color: var(--muted); font-weight: 500; }
-
-    /* ============================================================ BEAT 4: DARK INVERSE SHOCK (LANGGRAPH) */
-    .beat.dark {
-      background: #000000;
-      color: var(--inv-fg);
-    }
-    .beat.dark .kicker { color: var(--inv-muted); }
-    .beat.dark .kicker i { background: #fff; }
-    .lg-intro-pill {
-      margin-top: 28px;
-      display: inline-flex;
-      align-items: center;
-      gap: 12px;
-      padding: 12px 24px;
-      border-radius: 999px;
-      border: 1px solid var(--inv-border);
-      background: rgba(255, 255, 255, 0.06);
-      font: 500 14px var(--mono);
-      color: #d6d6dc;
-    }
-
-    /* ============================================================ BEAT 5: DÜĞÜMLER = BİREYLER (PREMOTIO TWO-PANE) */
-    .agents-grid {
-      width: 100%;
-      max-width: 1120px;
-      display: grid;
-      grid-template-columns: 1.05fr 1fr;
       gap: 28px;
-      align-items: center;
-      margin-top: 22px;
-    }
-    .people-graph {
-      background: rgba(255, 255, 255, 0.9);
-      backdrop-filter: blur(18px);
-      border: 1px solid var(--hairline);
-      border-radius: 24px;
-      padding: 22px;
-      box-shadow: 0 14px 40px rgba(29, 29, 31, 0.07);
-    }
-    .pg-svg { width: 100%; height: auto; display: block; }
-    .pg-edge {
-      fill: none;
-      stroke: #d8d8de;
-      stroke-width: 2.5;
-      stroke-dasharray: 180;
-      stroke-dashoffset: 180;
-      transition: stroke-dashoffset 0.55s var(--ease), stroke 0.35s;
-    }
-    .pg-edge.on { stroke: #1d1d1f; stroke-dashoffset: 0; }
-    .pg-edge.red.on { stroke: var(--danger); }
-
-    .pg-node { cursor: pointer; opacity: 0.36; transition: opacity 0.4s var(--ease), transform 0.4s var(--ease); transform-box: fill-box; transform-origin: center; }
-    .pg-node rect { fill: #f5f5f7; stroke: #dcdce2; stroke-width: 1.6; transition: all 0.35s; }
-    .pg-node .pn-k { fill: #6e6e73; font-family: var(--mono); font-size: 10px; font-weight: 600; letter-spacing: 0.1em; }
-    .pg-node .pn-t { fill: #1d1d1f; font-family: var(--sans); font-size: 16px; font-weight: 600; }
-    .pg-node .pn-s { fill: #6e6e73; font-family: var(--sans); font-size: 12px; }
-    .pg-node.done { opacity: 0.84; }
-    .pg-node.done rect { fill: #fff; stroke: #1d1d1f; }
-    .pg-node.on { opacity: 1; transform: scale(1.03); }
-    .pg-node.on rect { fill: #000; stroke: #000; }
-    .pg-node.on .pn-k { fill: #a992ff; }
-    .pg-node.on .pn-t { fill: #fff; }
-    .pg-node.on .pn-s { fill: #b4b4bc; }
-    .pg-node.red.on rect { fill: var(--danger); stroke: var(--danger); }
-    .pg-node.red.on .pn-k, .pg-node.red.on .pn-s { fill: #ffe5e8; }
-
-    /* Sağ panel: Aktif bireyin canlı masası */
-    .desk-wrap {
-      position: relative;
-      min-height: 330px;
-      background: #000;
-      color: #fff;
-      border-radius: 24px;
-      padding: 32px 34px;
-      border: 1px solid var(--inv-border);
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.2);
-      overflow: hidden;
-    }
-    .desk-card {
-      position: absolute;
-      inset: 32px 34px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      opacity: 0;
-      transform: translateY(18px);
-      pointer-events: none;
-      transition: opacity 0.45s var(--ease), transform 0.5s var(--ease);
-    }
-    .desk-card.on { opacity: 1; transform: none; pointer-events: auto; }
-    .desk-tag { font: 600 11.5px var(--mono); letter-spacing: 0.14em; color: #a992ff; }
-    .desk-card.bad .desk-tag { color: #ff7b88; }
-    .desk-card.good .desk-tag { color: #56d69c; }
-    .desk-title { margin: 8px 0 0; font-size: clamp(26px, 2.8vw, 38px); font-weight: 500; line-height: 1.06; letter-spacing: -0.025em; }
-    .desk-code {
-      font: 500 13.5px var(--mono);
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 14px;
-      padding: 14px 16px;
+      padding: 40px;
       color: #f5f5f7;
     }
-    .desk-card.bad .desk-code { background: rgba(217, 56, 72, 0.18); border-color: rgba(217, 56, 72, 0.45); color: #ffd9dd; }
-    .desk-card.good .desk-code { background: rgba(31, 138, 91, 0.2); border-color: rgba(86, 214, 156, 0.4); color: #d6ffec; }
-    .desk-status { font: 500 13px var(--mono); color: var(--inv-muted); }
-
-    /* ============================================================ BEAT 6: PREMOTIO KINETIC DRUM (KEŞİF / AFET / SÜRÜ) */
-    .drum-layout {
-      width: 100%;
-      max-width: 1120px;
-      display: grid;
-      grid-template-columns: 0.9fr 1.1fr;
-      gap: 44px;
-      align-items: center;
+    .finale-kicker {
+      font: 500 12.5px var(--mono);
+      letter-spacing: 0.2em;
+      color: #98989d;
     }
-    .drum-list {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      border-left: 2px solid var(--hairline);
-      padding-left: 26px;
+    .finale-credit {
+      margin: 2px 0 0;
+      font: 400 13px var(--mono);
+      color: #8e8e93;
     }
-    .drum-word {
-      font-size: clamp(44px, 5.8vw, 84px);
-      font-weight: 500;
-      line-height: 1.02;
-      letter-spacing: -0.03em;
-      color: rgba(29, 29, 31, 0.2);
+    .replay-btn {
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      background: rgba(255, 255, 255, 0.07);
+      color: #fff;
+      font: 500 13.5px var(--sans);
+      padding: 11px 24px;
+      border-radius: 999px;
       cursor: pointer;
-      transition: color 0.4s var(--ease), transform 0.4s var(--ease);
+      transition: background 0.25s, color 0.25s, border-color 0.25s;
     }
-    .drum-word.on { color: var(--fg); transform: translateX(8px); }
-    .drum-info {
-      display: flex;
-      flex-direction: column;
-      gap: 20px;
-    }
-    .drum-card {
-      background: rgba(255, 255, 255, 0.86);
-      backdrop-filter: blur(18px);
-      border: 1px solid var(--hairline);
-      border-radius: 24px;
-      padding: 32px 34px;
-      box-shadow: 0 18px 46px rgba(29, 29, 31, 0.08);
-      min-height: 220px;
-      position: relative;
-    }
-    .dc-pane {
-      position: absolute;
-      inset: 32px 34px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      opacity: 0;
-      transform: translateY(12px);
-      transition: opacity 0.45s var(--ease), transform 0.45s var(--ease);
-    }
-    .dc-pane.on { opacity: 1; transform: none; }
-    .dc-pane small { font: 600 11.5px var(--mono); letter-spacing: 0.14em; color: var(--muted); }
-    .dc-pane b { font-size: clamp(24px, 2.4vw, 32px); font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
-    .dc-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-    .dc-chips span {
-      font: 500 12px var(--mono);
-      padding: 6px 12px;
-      border-radius: 999px;
-      background: var(--field);
-      color: var(--fg);
-    }
-    .magic-ctas { display: flex; gap: 10px; flex-wrap: wrap; }
-    .pill-dark {
-      text-decoration: none;
-      background: #000;
-      color: #fff;
-      padding: 13px 26px;
-      border-radius: 999px;
-      font-size: 14.5px;
-      font-weight: 500;
-      transition: transform 0.25s var(--ease), opacity 0.25s;
-    }
-    .pill-dark:hover { opacity: 0.86; transform: translateY(-1px); }
-    .pill-light-btn {
-      text-decoration: none;
-      background: rgba(255, 255, 255, 0.85);
-      border: 1px solid var(--hairline);
-      color: var(--fg);
-      padding: 13px 22px;
-      border-radius: 999px;
-      font-size: 14.5px;
-      font-weight: 500;
-    }
+    .replay-btn:hover { background: #fff; color: #000; border-color: #fff; }
 
-    /* ============================================================ BEAT 7: FINALE + SNOW (#000000) */
-    .finale {
-      position: relative;
-      z-index: 3;
-      min-height: 100svh;
-      background: #000000;
-      color: #f5f5f7;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: 96px 40px 72px;
-      overflow: hidden;
+    .bottom-hint {
+      position: fixed;
+      bottom: 16px;
+      right: 30px;
+      z-index: 42;
+      font: 500 11px var(--mono);
+      color: var(--muted);
+      letter-spacing: 0.06em;
+      pointer-events: none;
+      transition: color 0.35s;
     }
-    #snow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
-    .finale-inner {
-      position: relative;
-      z-index: 2;
-      max-width: 960px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 28px;
-    }
-    .finale-k { font: 500 12.5px var(--mono); letter-spacing: 0.2em; color: var(--inv-muted); }
-    .finale-h1 {
-      margin: 0;
-      font-weight: 500;
-      font-size: clamp(50px, 7.2vw, 108px);
-      line-height: 0.94;
-      letter-spacing: -0.03em;
-    }
-    .finale-ctas { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
-    .f-btn {
-      text-decoration: none;
-      border-radius: 999px;
-      padding: 13px 26px;
-      font-size: 14.5px;
-      font-weight: 500;
-      transition: transform 0.25s var(--ease), background 0.25s;
-    }
-    .f-btn.primary { background: #fff; color: #000; }
-    .f-btn.primary:hover { transform: translateY(-1px); background: #dcd4ff; }
-    .f-btn.ghost { border: 1px solid var(--inv-border); color: #f5f5f7; background: rgba(255, 255, 255, 0.05); }
-    .f-btn.ghost:hover { border-color: #fff; }
-    .finale-credit { margin: 8px 0 0; font: 400 12.5px var(--mono); color: var(--inv-muted); }
+    body.is-dark .bottom-hint { color: rgba(255, 255, 255, 0.48); }
 
-    @media (max-width: 920px) {
-      .stage, .sub-layer { padding: 72px 20px 60px; }
-      .bridge-card, .agents-grid, .drum-layout { grid-template-columns: 1fr; }
-      .b-arr { transform: rotate(90deg); text-align: center; }
-      .nav-pills { display: none; }
-      .scroll-ruler { display: none; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after { animation: none !important; transition: none !important; }
+    @media (max-width: 960px) {
+      .hero-top, .hero-bottom, .llm-top { flex-direction: column; align-items: flex-start; text-align: left; }
+      .hero-right { align-items: flex-start; text-align: left; }
+      .asym-right { left: var(--margin); width: auto; }
+      .workbench, .drum-scene, .llm-stage { grid-template-columns: 1fr; }
+      .llm-arrow, .deck-hud, .chaos-tags { display: none; }
+      .stagger-copy p:nth-child(2), .step-lines p:nth-child(2) { margin-left: 0; }
     }
   </style>
 </head>
 <body>
-  <!-- Arka plan canlı sürü morphing canvas -->
-  <canvas id="swarmBg" aria-hidden="true"></canvas>
+  <!-- Tek sanal kaydırma pisti: normal sayfa kaydırması yoktur, her kaydırma sabit sahnedeki zaman çizelgesini ilerletir -->
+  <div class="scroll-runway" id="runway"></div>
 
-  <!-- Sağ kenar Premotio hassas cetveli -->
-  <canvas class="scroll-ruler" id="ruler" width="36" height="440" aria-hidden="true"></canvas>
+  <nav class="deck-hud" id="deckHud" aria-label="Sahne Seçici"></nav>
+  <canvas class="edge-ruler" id="edgeRuler" width="36" height="900" aria-hidden="true"></canvas>
+  <div class="bottom-hint" id="bottomHint">KAYDIR VEYA → TUŞU</div>
 
-  <!-- Premotio yüzen cam üst navigasyon -->
-  <nav class="top-nav" id="topNav" aria-label="Sunum Bölümleri">
-    <a href="#beat-0" class="nav-brand">Konuşan İHA</a>
-    <div class="nav-pills" id="navPills"></div>
-    <a class="nav-cta" href="http://127.0.0.1:8002/">Canlı Demo →</a>
-  </nav>
-
-  <main class="runway">
-    <!-- ============================================================ BEAT 0: AÇILIŞ -->
-    <section class="beat beat-hero" id="beat-0" data-name="Açılış" data-steps="1" data-bg="orbit">
-      <div class="stage">
-        <div class="hero-wrap">
-          <h1 class="h1 hero-h1">
-            <span>Konuşan</span>
-            <span class="hero-marquee-pill">( İHA )</span>
-          </h1>
-          <p class="hero-sub">Sürüyle konuşmanın yeni yolu.</p>
-          <span class="super-badge">made by <b>SUPERINTELLIGENCE</b></span>
+  <!-- TEK SABİT 100SVH SUNUM SAHNESİ -->
+  <main class="story-stage" id="storyStage">
+    <!-- KATMAN 0: Koyu 3B vitrin kuyuları (Three.js kanvasının arkasında, piksel kilitli) -->
+    <div class="backdrop-layer" aria-hidden="true">
+      <div class="bd-panel" id="bdLang">
+        <div class="workbench">
+          <div class="wb-window" style="border-color:transparent; padding:0;">
+            <div class="dark-well" id="bdLangWell"></div>
+          </div>
+          <div></div>
         </div>
-        <div class="hero-cue">KAYDIR <span>↓</span></div>
       </div>
-    </section>
-
-    <!-- ============================================================ BEAT 1: PROBLEM -->
-    <section class="beat" id="beat-1" data-name="Problem" data-steps="2" data-bg="chaos" style="--vh: 250vh;">
-      <div class="stage">
-        <div class="sub-layer" data-sub="0">
-          <span class="kicker"><i></i>01 · PROBLEM</span>
-          <h2 class="h1">Tek İHA zor.<br>Sürü çok daha zor.</h2>
-          <div class="chaos-tags">
-            <span>Rota planlama</span>
-            <span>Görev kodları</span>
-            <span>5× koordinat</span>
-            <span>İrtifa &amp; çarpışma</span>
-          </div>
-        </div>
-
-        <div class="sub-layer" data-sub="1">
-          <span class="kicker"><i></i>01 · SORUMUZ</span>
-          <h2 class="h1">Peki ya kendi<br>dilleri olsa?</h2>
-          <div class="question-mark">Ve biz de onlarla konuşsak →</div>
-        </div>
-        <div class="dots"></div>
-      </div>
-    </section>
-
-    <!-- ============================================================ BEAT 2: DETERMINISTIK DIL & 8 BAYT -->
-    <section class="beat" id="beat-2" data-name="8 Bayt Dil" data-steps="2" data-bg="triangle" style="--vh: 260vh;">
-      <div class="stage">
-        <div class="sub-layer" data-sub="0">
-          <span class="kicker"><i></i>02 · DETERMINİSTİK SÜRÜ DİLİ (TSG v2)</span>
-          <div class="code-stage">
-            <div class="tsg-giant">Y&gt;U3 GOTO @x0,y65 alt=35 [pri=1]</div>
-            <div class="tsg-eq">
-              <small>İHA için anlamı</small>
-              <span>→</span>
-              <em>ÜÇGEN OLUŞTUR</em>
-            </div>
-          </div>
-        </div>
-
-        <div class="sub-layer" data-sub="1">
-          <span class="kicker"><i></i>02 · SADECE 8 BAYT</span>
-          <h2 class="h2" style="margin-bottom:28px;">JSON’dan %94,6 daha küçük.</h2>
-          <div class="byte-meter">
-            <div class="bm-row">
-              <label>JSON</label>
-              <div class="bm-track"><div class="bm-bar json">148 bayt</div></div>
-            </div>
-            <div class="bm-row">
-              <label>TSG v2</label>
-              <div class="bm-track"><div class="bm-bar tsg">8 bayt</div></div>
-            </div>
-            <div class="bm-foot">
-              <span><b>7b</b> Kimden→Kime · <b>4b</b> Fiil · <b>18b</b> Konum · <b>10b</b> İrtifa</span>
-              <span><b>+ CRC-8 &amp; Parite = 8 Bayt</b></span>
-            </div>
-          </div>
-        </div>
-        <div class="dots"></div>
-      </div>
-    </section>
-
-    <!-- ============================================================ BEAT 3: BIZ NASIL KONUŞACAĞIZ? (LLM) -->
-    <section class="beat" id="beat-3" data-name="LLM" data-steps="1" data-bg="bridge" style="--vh: 180vh;">
-      <div class="stage">
-        <span class="kicker"><i></i>03 · BİZ NASIL KONUŞACAĞIZ?</span>
-        <h2 class="h1">Dillerini öğrenmek yok.</h2>
-        <div class="bridge-card">
-          <div class="b-box">
-            <small>İNSAN</small>
-            <b>“Üçgen oluştur”</b>
-            <code>Doğal Türkçe</code>
-          </div>
-          <span class="b-arr">→</span>
-          <div class="b-box dark">
-            <small>YAPAY ZEKÂ</small>
-            <b>LLM</b>
-            <code>Large Language Models</code>
-          </div>
-          <span class="b-arr">→</span>
-          <div class="b-box">
-            <small>İHA DİLİ · 8 BAYT</small>
-            <b>TSG v2</b>
-            <code>Y&gt;U3 GOTO @x0,y65 alt=35</code>
+      <div class="bd-panel" id="bdPrism">
+        <div class="drum-scene">
+          <div></div>
+          <div class="prism-frame" style="border-color:transparent; padding:0;">
+            <div class="dark-well prism" id="bdPrismWell"></div>
           </div>
         </div>
       </div>
-    </section>
+    </div>
 
-    <!-- ============================================================ BEAT 4: BAŞIBOŞ LLM OLMAZ → LANGGRAPH -->
-    <section class="beat dark" id="beat-4" data-name="LangGraph" data-steps="2" data-bg="darknodes" style="--vh: 240vh;">
-      <div class="stage">
-        <div class="sub-layer" data-sub="0">
-          <span class="kicker"><i></i>04 · KRİTİK SINIR</span>
-          <h2 class="h1">Başıboş bir LLM’i<br>uçuramazsınız.</h2>
-        </div>
+    <!-- KATMAN 2: Three.js 3B Sürü Sahnesi -->
+    <canvas id="glScene" aria-hidden="true"></canvas>
 
-        <div class="sub-layer" data-sub="1">
-          <span class="kicker"><i></i>04 · ÇÖZÜMÜMÜZ</span>
-          <h2 class="h1">LangGraph<br>Ajan İş Akışı.</h2>
-          <div class="lg-intro-pill">Her düğüm = Ayrı görevi olan bir birey ↓</div>
+    <!-- SAHNE 0: AÇILIŞ ("Konuşan İHA — İlk bakışta absürt bir metafor") -->
+    <section class="scene is-on" id="sc-hero">
+      <div class="hero-top">
+        <h1 class="display-xl hero-left" id="heroL">Konuşan<br>İHA.</h1>
+        <div class="display-xl hero-right" id="heroR">
+          <span>İlk bakışta</span>
+          <span class="paren-window">(
+            <span class="paren-clip">
+              <span class="paren-track">
+                <span>absürt</span>
+                <span>bir metafor</span>
+                <span>ortak dil</span>
+                <span>8 bayt</span>
+              </span>
+            </span>
+          )</span>
         </div>
-        <div class="dots"></div>
       </div>
-    </section>
 
-    <!-- ============================================================ BEAT 5: DÜĞÜMLER = BİREYLER (5 ADIMLI HİKÂYE) -->
-    <section class="beat" id="beat-5" data-name="İş Akışı" data-steps="5" data-bg="nodes" style="--vh: 420vh;">
-      <div class="stage">
-        <span class="kicker"><i></i>05 · DÜĞÜMLER = AYRI GÖREVLİ BİREYLER</span>
-        <h2 class="h2">“Üçgen oluştur” dediğimizde ne olur?</h2>
-
-        <div class="agents-grid">
-          <!-- Sol: 4 Birey + Red Dalı SVG -->
-          <div class="people-graph">
-            <svg viewBox="0 0 500 340" class="pg-svg" aria-label="LangGraph Bireyler Akışı">
-              <!-- Bağlantılar -->
-              <path d="M250 74 L250 112" class="pg-edge" data-edge="2"/>
-              <path d="M250 166 L250 202" class="pg-edge" data-edge="3"/>
-              <path d="M250 256 L250 286" class="pg-edge" data-edge="4"/>
-              <path d="M350 48 L385 48 L385 112" class="pg-edge red" data-edge="1"/>
-
-              <!-- Birey 1: Kontrol (Adım 0) -->
-              <g class="pg-node" data-node="0">
-                <rect x="130" y="18" width="220" height="56" rx="14"/>
-                <text x="148" y="38" class="pn-k">BİREY 01 · KONTROL</text>
-                <text x="148" y="59" class="pn-t">Böyle bir imkân var mı?</text>
-              </g>
-
-              <!-- Red Dalı (Adım 1) -->
-              <g class="pg-node red" data-node="1">
-                <rect x="336" y="112" width="150" height="54" rx="14"/>
-                <text x="352" y="132" class="pn-k">YOKSA</text>
-                <text x="352" y="152" class="pn-t">Akış Bitti ✕</text>
-              </g>
-
-              <!-- Birey 2: Planlayıcı (Adım 2) -->
-              <g class="pg-node" data-node="2">
-                <rect x="104" y="112" width="212" height="54" rx="14"/>
-                <text x="122" y="132" class="pn-k">BİREY 02 · PLANLAYICI</text>
-                <text x="122" y="152" class="pn-t">Üçgeni Planla</text>
-              </g>
-
-              <!-- Birey 3: Çevirmen (Adım 3) -->
-              <g class="pg-node" data-node="3">
-                <rect x="104" y="202" width="212" height="54" rx="14"/>
-                <text x="122" y="222" class="pn-k">BİREY 03 · ÇEVİRMEN</text>
-                <text x="122" y="242" class="pn-t">İHA Diline Çevir (8B)</text>
-              </g>
-
-              <!-- Birey 4: Emniyet & Uçuş (Adım 4) -->
-              <g class="pg-node" data-node="4">
-                <rect x="104" y="286" width="212" height="48" rx="14"/>
-                <text x="122" y="306" class="pn-k">BİREY 04 · EMNİYET</text>
-                <text x="122" y="324" class="pn-t">Onayla → Uçur ✓</text>
-              </g>
-            </svg>
-          </div>
-
-          <!-- Sağ: Aktif Bireyin Canlı Masası -->
-          <div class="desk-wrap">
-            <div class="desk-card" data-desk="0">
-              <div>
-                <span class="desk-tag">BİREY 01 · YETENEK KONTROLÜ</span>
-                <h3 class="desk-title">Emri okur, imkânı denetler.</h3>
-              </div>
-              <div class="desk-code">Girdi: “Üçgen oluştur” → Tanımlı formasyon: VAR ✓</div>
-              <div class="desk-status">Sonraki bireye aktarılıyor →</div>
-            </div>
-
-            <div class="desk-card bad" data-desk="1">
-              <div>
-                <span class="desk-tag">İMKÂN YOKSA · AKIŞ DURUR</span>
-                <h3 class="desk-title">Uydurmaz. Orada biter.</h3>
-              </div>
-              <div class="desk-code">Girdi: “Yıldız çiz” → Tanımlı değil · 0 Komut ✕</div>
-              <div class="desk-status">Mevcut sürü korunur, otopilota tek bayt gitmez.</div>
-            </div>
-
-            <div class="desk-card" data-desk="2">
-              <div>
-                <span class="desk-tag">BİREY 02 · SÜRÜ PLANLAYICI</span>
-                <h3 class="desk-title">Üçgeni kimin kuracağını seçer.</h3>
-              </div>
-              <div class="desk-code">5 İHA → En yakın 3: U2, U3, U4 · İrtifa: 35 · 39 · 43 m</div>
-              <div class="desk-status">Çapraz geçiş ve çarpışma en aza indirildi →</div>
-            </div>
-
-            <div class="desk-card" data-desk="3">
-              <div>
-                <span class="desk-tag">BİREY 03 · TSG V2 ÇEVİRMENİ</span>
-                <h3 class="desk-title">Planı İHA diline çevirir.</h3>
-              </div>
-              <div class="desk-code">Y&gt;U3 GOTO @x0,y65 alt=35 [pri=1] &nbsp;·&nbsp; 8 Bayt</div>
-              <div class="desk-status">CRC-8 + Parite paketlendi →</div>
-            </div>
-
-            <div class="desk-card good" data-desk="4">
-              <div>
-                <span class="desk-tag">BİREY 04 · EMNİYET KAPISI</span>
-                <h3 class="desk-title">Onaylar ve sürüyü uçurur.</h3>
-              </div>
-              <div class="desk-code">İrtifa 15–120 m ✓ · Geofence ±250 m ✓ · Ayrım ≥15 m ✓</div>
-              <div class="desk-status">Gerçek 5× ArduPilot SITL harekete geçti.</div>
-            </div>
-          </div>
+      <div class="hero-bottom" id="heroB">
+        <div class="stagger-copy">
+          <p>İHA’lar kendi aralarında bir dile sahip olsa — ve biz de onlarla konuşsak?</p>
+          <p>TULPAR Advance-Up 2 · Sunum Akışı</p>
         </div>
-        <div class="dots"></div>
-      </div>
-    </section>
-
-    <!-- ============================================================ BEAT 6: SİHİR & AMAÇ (PREMOTIO KINETIC DRUM) -->
-    <section class="beat" id="beat-6" data-name="Amaç" data-steps="3" data-bg="drum" style="--vh: 320vh;">
-      <div class="stage">
-        <span class="kicker"><i></i>06 · AZ ÖNCE İHA’YLA KONUŞTUK</span>
-        <div class="drum-layout">
-          <div class="drum-list">
-            <div class="drum-word" data-drum="0">Keşif</div>
-            <div class="drum-word" data-drum="1">Afet</div>
-            <div class="drum-word" data-drum="2">Sürü</div>
-          </div>
-
-          <div class="drum-info">
-            <div class="drum-card">
-              <div class="dc-pane" data-dc="0">
-                <small>KEŞİF DRONLARI</small>
-                <b>Geniş alanı tek komutla sektörlere böl.</b>
-                <div class="dc-chips"><span>Kolay planlama</span><span>5 sektör</span><span>Anında yayılım</span></div>
-              </div>
-              <div class="dc-pane" data-dc="1">
-                <small>AFET DRONLARI</small>
-                <b>İnternetsiz sahada 8 baytla arama-kurtarma.</b>
-                <div class="dc-chips"><span>Paralel koridor</span><span>FOUND / ACK</span><span>Kenar AI yedeği</span></div>
-              </div>
-              <div class="dc-pane" data-dc="2">
-                <small>TÜM SÜRÜ DRONLARI</small>
-                <b>Hızlı planlama, otonom onarım, maksimum verim.</b>
-                <div class="dc-chips"><span>Görev zinciri</span><span>Canlı onarım</span><span>Emniyet kapısı</span></div>
-              </div>
-            </div>
-
-            <div class="magic-ctas">
-              <a class="pill-dark" href="http://127.0.0.1:8002/">Canlı 3D Demoyu Aç →</a>
-              <a class="pill-light-btn" href="http://127.0.0.1:8002/sitl" target="_blank" rel="noreferrer">SITL Telemetri ↗</a>
-            </div>
-          </div>
-        </div>
-        <div class="dots"></div>
-      </div>
-    </section>
-
-    <!-- ============================================================ BEAT 7: KAPANIŞ (#000000 + KAR) -->
-    <section class="finale" id="beat-7" data-name="Teşekkürler" data-steps="1" data-bg="finale">
-      <canvas id="snow" aria-hidden="true"></canvas>
-      <div class="finale-inner">
-        <span class="finale-k">KONUŞAN İHA · TULPAR ADVANCE-UP 2</span>
-        <h1 class="finale-h1">Dinlediğiniz için<br>teşekkür ederim.</h1>
         <span class="super-badge">made by <b>SUPERINTELLIGENCE</b></span>
-        <div class="finale-ctas">
-          <a class="f-btn primary" href="http://127.0.0.1:8002/">Canlı 3D Demo →</a>
-          <a class="f-btn ghost" href="#beat-0">Başa dön ↑</a>
+      </div>
+    </section>
+
+    <!-- SAHNE 1: PROBLEM ("Tek İHA bile zor, sürü daha da zor") -->
+    <section class="scene" id="sc-problem">
+      <div class="chaos-tags" id="chaosTags">
+        <span>ROTA PLANLAMA ZOR</span>
+        <span>GÖREV KODLARI KARMAŞIK</span>
+        <span>SÜRÜ KOORDİNASYONU ×N</span>
+      </div>
+      <div class="asym-right" id="probBox">
+        <span class="kicker-pill">01 · PROBLEM TANIMI</span>
+        <h2 class="display-xl">Tek İHA zor.<br>Sürü daha da zor.</h2>
+        <div class="step-lines">
+          <p>Tek bir İHA’nın bile rota planlaması, göreve uyarlanması ve görev kodları ciddi bir yük.</p>
+          <p>Karmaşık problemler için tasarlanan İHA sürülerinde bu zorluk katlanarak büyüyor.</p>
         </div>
-        <p class="finale-credit">SUPERINTELLIGENCE · Alper · Ahmet · Hasan</p>
+        <div class="load-meter">
+          <div class="load-fill" id="loadFill">
+            <span>PLANLAMA YÜKÜ</span>
+            <span id="loadTxt">5 İHA SÜRÜSÜ</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SAHNE 2: YATAY KESİŞ 1 ("İHA'lar kendi aralarında bir dile sahip olsa...") -->
+    <section class="scene" id="sc-wipe1">
+      <div class="ride-wrap">
+        <div class="ride-line" id="ride1">İHA’lar kendi aralarında bir dile sahip olsa — ve biz de onlarla <em>(konuşsak)</em>?</div>
+      </div>
+    </section>
+
+    <!-- SAHNE 3: DETERMİNİSTİK DİL & 8 BAYT -->
+    <section class="scene" id="sc-lang">
+      <div class="workbench">
+        <div class="wb-window" id="wbWin">
+          <div class="wb-top">
+            <span class="wb-live-dot"><i></i>DETERMİNİSTİK SÜRÜ DİLİ · TSG v2</span>
+            <span>64 BİT · 8 BAYT</span>
+          </div>
+          <!-- Katman 2'deki 3B Üçgen Sürüsü tam bu pencere boşluğunda parlar -->
+          <div class="wb-3d-slot" id="wbSlot"></div>
+          <div class="wb-sentence-box">
+            <div class="wb-code">
+              <span class="tk-hdr">Y&gt;U3</span>
+              <span class="tk-vrb">GOTO</span>
+              <span class="tk-crd">@x0,y65</span>
+              <span class="tk-alt">alt=35 [pri=1]</span>
+            </div>
+            <div class="wb-meaning">
+              <span>Size yabancı görünebilir — İHA için anlamı →</span>
+              <b>ÜÇGEN OLUŞTUR ▲</b>
+            </div>
+            <div class="bit-strip">
+              <span>HDR 7b</span>
+              <span>4b</span>
+              <span>KONUM 18b</span>
+              <span>İRTİFA 11b</span>
+              <span>CRC+RS 24b = 8 BAYT</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="wb-steps-wrap">
+          <div class="mini-ruler"></div>
+          <div class="wb-mask" id="wbMask">
+            <div class="wb-list" id="wbList">
+              <div class="wb-item" id="wbi0">
+                <span class="wb-num">01 · ORTAK DİL</span>
+                <h3>Türkçe değil,<br>deterministik dil.</h3>
+                <p>İHA’ların kendi aralarında sıfır belirsizlikle haberleşebildiği biçimsel dil.</p>
+              </div>
+              <div class="wb-item" id="wbi1">
+                <span class="wb-num">02 · İHA İÇİN ANLAMI</span>
+                <h3>Tek satır emir =<br>Üçgen oluştur.</h3>
+                <p>İnsana kod gibi görünür; bir İHA için doğrudan hedef, irtifa ve formasyon demektir.</p>
+              </div>
+              <div class="wb-item" id="wbi2">
+                <span class="wb-num">03 · EKSTRA AVANTAJ</span>
+                <h3>Sadece 8 bayt.</h3>
+                <p>Bir JSON verisinden (148 bayt) %94,6 oranında daha küçük.</p>
+                <div class="amount-pill">
+                  <div class="amount-fill" id="byteFill"><span>TSG v2</span><span id="byteNum">8 B</span></div>
+                  <span class="amount-ghost">JSON: 148 B</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SAHNE 4: BİZ İHA'YLA NASIL KONUŞACAĞIZ? (LLM) -->
+    <section class="scene" id="sc-llm">
+      <div class="llm-top" id="llmTitle">
+        <h2 class="display-lg">Onların dilini mi<br>öğreneceğiz?</h2>
+        <h2 class="display-lg ans">Kesinlikle hayır.</h2>
+      </div>
+      <div class="llm-stage" id="llmCards">
+        <div class="llm-card">
+          <small>BİZİM SÖZÜMÜZ</small>
+          <b>“Üçgen oluştur”</b>
+          <span>Doğal insan dili</span>
+        </div>
+        <div class="llm-arrow">→</div>
+        <div class="llm-card core">
+          <small>DİL DENİNCE EN GÜÇLÜ YAPAY ZEKÂ</small>
+          <b>Large Language Models</b>
+          <span>İnsan niyetini anlayan dil katmanı</span>
+        </div>
+        <div class="llm-arrow">→</div>
+        <div class="llm-card">
+          <small>İHA’LARIN DİLİ</small>
+          <b>8 Bayt TSG v2</b>
+          <span>Y&gt;U3 GOTO @x0,y65 alt=35</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SAHNE 5: YATAY KESİŞ 2 ("Ama bir LLM'i başıboş bırakmak olmaz -> LangGraph") -->
+    <section class="scene" id="sc-wipe2">
+      <div class="ride-wrap">
+        <div class="ride-line" id="ride2">Ama bir LLM’i başıboş bırakmak olmaz → <em>(LangGraph)</em></div>
+      </div>
+    </section>
+
+    <!-- SAHNE 6: LANGGRAPH — BİRBİRİNE BAĞLI DÜĞÜMLER = AYRI GÖREVLİ BİREYLER -->
+    <section class="scene" id="sc-nodes">
+      <div class="scene-eyebrow">LANGGRAPH AJAN İŞ AKIŞI · HER DÜĞÜM = AYRI GÖREVLİ BİR BİREY</div>
+      <div class="drum-scene">
+        <div class="drum-col">
+          <div class="mini-ruler"></div>
+          <div class="drum-viewport" id="nodeVp">
+            <div class="drum-arrow" id="nodeArrow">→</div>
+            <div class="drum-track" id="nodeDrum">
+              <div class="drum-row interactive" data-jump="9">01 · Okuyan</div>
+              <div class="drum-row interactive" data-jump="10">02 · Yoksa Dur</div>
+              <div class="drum-row interactive" data-jump="11">03 · Planlayan</div>
+              <div class="drum-row interactive" data-jump="12">04 · Çeviren</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="prism-frame">
+          <div class="pf-top-stack">
+            <div class="pf-head" id="nfHead">
+              <span id="nfRole">1. BİREY · İMKÂN KONTROLÜ</span>
+              <span id="nfStep">DÜĞÜM 01 / 04</span>
+            </div>
+            <div class="node-chain" id="nodeChain">
+              <span class="nc-pill on">1. Birey: İmkân?</span>
+              <span class="nc-edge">→</span>
+              <span class="nc-pill">✕ Yoksa Biter</span>
+              <span class="nc-edge">→</span>
+              <span class="nc-pill">2. Birey: Planla</span>
+              <span class="nc-edge">→</span>
+              <span class="nc-pill">3. Birey: Çevir</span>
+            </div>
+          </div>
+          <!-- Katman 2'deki 3B İHA Sürüsü tam bu vitrin boşluğunda düğüme göre hareket eder -->
+          <div class="pf-3d-slot" id="nodeSlot"></div>
+          <div class="pf-body">
+            <h3 class="pf-title" id="nfTitle">Aldı, okudu: “Bizim böyle bir imkânımız var mı?”</h3>
+            <div class="pf-code" id="nfCode">Girdi: “Üçgen şeklini oluştur” → İmkân: VAR ✓</div>
+            <div class="pf-tags" id="nfTags">
+              <span>Her düğüm = Ayrı görevli birey</span>
+              <span>Varsa sonraki bireye aktarır →</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SAHNE 7: İŞTE TÜM SİHİR — KEŞİF · AFET · SÜRÜ -->
+    <section class="scene" id="sc-magic">
+      <div class="scene-eyebrow">İŞTE TÜM SİHİR BURADA — AZ ÖNCE İHA’YLA KONUŞTUK</div>
+      <div class="drum-scene">
+        <div class="drum-col">
+          <div class="mini-ruler"></div>
+          <div class="drum-viewport" id="magicVp">
+            <div class="drum-arrow">→</div>
+            <div class="drum-track" id="magicDrum">
+              <div class="drum-row big interactive" data-jump="13">Keşif</div>
+              <div class="drum-row big interactive" data-jump="14">Afet</div>
+              <div class="drum-row big interactive" data-jump="15">Sürü</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="prism-frame">
+          <div class="pf-top-stack">
+            <div class="pf-head ok">
+              <span>AZ ÖNCE İHA’YLA KONUŞTUK</span>
+              <span id="mfStep">KEŞİF DRONLARI</span>
+            </div>
+          </div>
+          <!-- Katman 2'deki 3B Sürü Keşif -> Afet -> Sürü modlarına canlı dönüşür -->
+          <div class="pf-3d-slot" id="magicSlot"></div>
+          <div class="pf-body">
+            <h3 class="pf-title" id="mfTitle">Keşif dronlarında planlamayı kolaylaştırmak ve hızlandırmak.</h3>
+            <div class="pf-code" id="mfCode">“Keşif için dağılın” → 5 sektör · anında koordinasyon</div>
+            <div class="pf-tags" id="mfTags">
+              <span>Planlamayı Kolaylaştırmak</span>
+              <span>Hızlandırmak</span>
+              <span>Maksimum Verim</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SAHNE 8: KAPANIŞ (YERİNDE SİYAHA GEÇİŞ + 3B KAR YAĞIŞI) -->
+    <section class="scene" id="sc-finale">
+      <div class="finale-center" id="finBox">
+        <span class="finale-kicker">KONUŞAN İHA · TULPAR ADVANCE-UP 2</span>
+        <h2 class="display-xl">Dinlediğiniz için<br>teşekkür ederim.</h2>
+        <span class="super-badge">made by <b>SUPERINTELLIGENCE</b></span>
+        <p class="finale-credit">Alper · Ahmet · Hasan</p>
+        <button type="button" class="replay-btn interactive" id="replayBtn">Başa Dön ↑</button>
       </div>
     </section>
   </main>
 
-  <script>
+  <script type="module">
+    import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
+
     const $ = (s, r = document) => r.querySelector(s);
     const $$ = (s, r = document) => [...r.querySelectorAll(s)];
     const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
     const lerp = (a, b, t) => a + (b - a) * t;
-    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const invLerp = (a, b, v) => clamp((v - a) / (b - a));
+    const smooth = (a, b, v) => {
+      const t = invLerp(a, b, v);
+      return t * t * (3 - 2 * t);
+    };
+    const band = (in0, in1, out0, out1, p) => smooth(in0, in1, p) * (1 - smooth(out0, out1, p));
 
-    const beats = $$(".beat, .finale");
-    const topNav = $("#topNav");
-    const navPills = $("#navPills");
+    // Konuşma metnindeki her cümleye karşılık gelen 17 akıcı durak noktası
+    const STOPS = [
+      { p: 0.000, nav: 0, label: "Açılış" },
+      { p: 0.115, nav: 1, label: "Problem" },
+      { p: 0.202, nav: 1, label: "Ortak Dil?" },
+      { p: 0.246, nav: 1, label: "Konuşsak?" },
+      { p: 0.312, nav: 2, label: "Deterministik Dil" },
+      { p: 0.365, nav: 2, label: "Üçgen Oluştur" },
+      { p: 0.422, nav: 2, label: "Sadece 8 Bayt" },
+      { p: 0.512, nav: 3, label: "LLM" },
+      { p: 0.600, nav: 4, label: "LangGraph" },
+      { p: 0.676, nav: 4, label: "1. Birey" },
+      { p: 0.726, nav: 4, label: "Yoksa Dur" },
+      { p: 0.776, nav: 4, label: "2. Birey" },
+      { p: 0.826, nav: 4, label: "3. Birey" },
+      { p: 0.885, nav: 5, label: "Keşif" },
+      { p: 0.920, nav: 5, label: "Afet" },
+      { p: 0.954, nav: 5, label: "Sürü" },
+      { p: 1.000, nav: 6, label: "Teşekkürler" },
+    ];
 
-    // Üst navigasyon haplarını kur
-    navPills.innerHTML = beats
-      .map((b, i) => `<button type="button" data-go="${i}">${b.dataset.name}</button>`)
-      .join("");
-    const navBtns = $$("button", navPills);
-    function goBeat(i) {
-      const b = beats[clamp(i, 0, beats.length - 1)];
-      if (b) scrollTo({ top: b.offsetTop, behavior: reduce ? "auto" : "smooth" });
+    const NAV_GROUPS = [
+      { name: "Açılış", stop: 0 },
+      { name: "Problem", stop: 1 },
+      { name: "8 Bayt Dil", stop: 4 },
+      { name: "LLM", stop: 7 },
+      { name: "LangGraph", stop: 9 },
+      { name: "Sihir & Amaç", stop: 13 },
+      { name: "Teşekkürler", stop: 16 },
+    ];
+
+    const hud = $("#deckHud");
+    hud.innerHTML = NAV_GROUPS.map((g, i) => `<button type="button" data-nav="${i}">${g.name}</button>`).join("");
+    const hudBtns = $$("button", hud);
+
+    function scrollToProgress(targetP) {
+      const maxS = Math.max(1, document.documentElement.scrollHeight - innerHeight);
+      scrollTo({ top: clamp(targetP) * maxS, behavior: "smooth" });
     }
-    navBtns.forEach((btn, i) => btn.addEventListener("click", () => goBeat(i)));
+    hudBtns.forEach((b, i) => b.addEventListener("click", () => scrollToProgress(STOPS[NAV_GROUPS[i].stop].p)));
+    $$("[data-jump]").forEach((el) =>
+      el.addEventListener("click", () => scrollToProgress(STOPS[Number(el.dataset.jump)].p))
+    );
+    $("#replayBtn").addEventListener("click", () => scrollToProgress(0));
 
-    // Her beat için alt noktaları ve tıklama geçişlerini kur
-    function stepScrollY(beat, step, n) {
-      const scrollable = Math.max(1, beat.offsetHeight - innerHeight);
-      const frac = n <= 1 ? 0 : (step + 0.35) / n;
-      return beat.offsetTop + Math.min(scrollable, Math.round(scrollable * frac));
-    }
-    function jumpStep(beat, step) {
-      const n = Number(beat.dataset.steps || 1);
-      scrollTo({ top: stepScrollY(beat, clamp(step, 0, n - 1), n), behavior: reduce ? "auto" : "smooth" });
+    // ============================================================ THREE.JS 3B SÜRÜ SAHNESİ
+    const canvas = $("#glScene");
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+    renderer.setSize(innerWidth, innerHeight);
+
+    const CAM_Z = 19;
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 200);
+    camera.position.set(0, 0, CAM_Z);
+    camera.lookAt(0, 0, 0);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 1.55));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.75);
+    dirLight.position.set(8, 14, 14);
+    scene.add(dirLight);
+    const rimLight = new THREE.PointLight(0x8b74ff, 2.8, 50);
+    rimLight.position.set(-5, 4, 9);
+    scene.add(rimLight);
+    const rightRim = new THREE.PointLight(0x38bdf8, 2.2, 50);
+    rightRim.position.set(6, 3, 9);
+    scene.add(rightRim);
+
+    // Ekran piksel koordinatlarını (px, py) z=0 düzleminde tam Three.js dünya koordinatına çevir
+    function screenToWorld(px, py, z = 0) {
+      const dist = CAM_Z - z;
+      const halfH = dist * Math.tan((camera.fov * Math.PI) / 360);
+      const halfW = halfH * camera.aspect;
+      const ndcX = (px / innerWidth) * 2 - 1;
+      const ndcY = 1 - (py / innerHeight) * 2;
+      return {
+        x: ndcX * halfW,
+        y: ndcY * halfH,
+        scaleX: (2 * halfW) / innerWidth,
+        scaleY: (2 * halfH) / innerHeight,
+      };
     }
 
-    beats.forEach((b) => {
-      const n = Number(b.dataset.steps || 1);
-      const dots = $(".dots", b);
-      if (dots && n > 1) {
-        dots.innerHTML = Array.from({ length: n }, (_, i) => `<button type="button" aria-label="Adım ${i + 1}"></button>`).join("");
-        $$("button", dots).forEach((d, i) => d.addEventListener("click", () => jumpStep(b, i)));
+    const slotAnchors = {
+      wb: { x: -4.2, y: 0.8, rx: 2.3, ry: 1.5 },
+      prism: { x: 4.3, y: 0.5, rx: 2.3, ry: 1.4 },
+    };
+
+    function measureSlots() {
+      const wbRect = $("#wbSlot").getBoundingClientRect();
+      if (wbRect.width > 40 && wbRect.height > 40) {
+        const c = screenToWorld(wbRect.left + wbRect.width * 0.5, wbRect.top + wbRect.height * 0.52);
+        slotAnchors.wb = {
+          x: c.x,
+          y: c.y,
+          rx: Math.min(wbRect.width * c.scaleX * 0.34, 2.6),
+          ry: Math.min(wbRect.height * c.scaleY * 0.36, 1.75),
+        };
       }
-      $$(".pg-node[data-node]", b).forEach((el) => el.addEventListener("click", () => jumpStep(b, Number(el.dataset.node))));
-      $$(".drum-word[data-drum]", b).forEach((el) => el.addEventListener("click", () => jumpStep(b, Number(el.dataset.drum))));
+      const prRect = $("#nodeSlot").getBoundingClientRect();
+      if (prRect.width > 40 && prRect.height > 40) {
+        const c = screenToWorld(prRect.left + prRect.width * 0.5, prRect.top + prRect.height * 0.52);
+        slotAnchors.prism = {
+          x: c.x,
+          y: c.y,
+          rx: Math.min(prRect.width * c.scaleX * 0.35, 2.65),
+          ry: Math.min(prRect.height * c.scaleY * 0.36, 1.65),
+        };
+      }
+    }
+
+    // 5 adet yüksek kontrastlı 3B Quadcopter (hem #f5f5f7 açık sahnede hem #0b0b0f vitrinde net görünür)
+    function createQuadcopter(accentHex) {
+      const g = new THREE.Group();
+      const bodyMat = new THREE.MeshStandardMaterial({
+        color: 0x262630,
+        emissive: 0x111118,
+        roughness: 0.28,
+        metalness: 0.62,
+      });
+      const armMat = new THREE.MeshStandardMaterial({
+        color: 0x4a4a58,
+        roughness: 0.35,
+        metalness: 0.68,
+      });
+      const glowMat = new THREE.MeshBasicMaterial({ color: accentHex });
+      const rotorMat = new THREE.MeshBasicMaterial({
+        color: accentHex,
+        transparent: true,
+        opacity: 0.46,
+        side: THREE.DoubleSide,
+      });
+
+      const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.48, 1), bodyMat);
+      core.scale.set(1.28, 0.46, 1.28);
+      g.add(core);
+
+      const led = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 16), glowMat);
+      led.position.y = 0.22;
+      g.add(led);
+
+      const rotors = [];
+      for (let i = 0; i < 4; i++) {
+        const ang = Math.PI / 4 + (i * Math.PI) / 2;
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.075, 0.1), armMat);
+        arm.rotation.y = ang;
+        g.add(arm);
+
+        const rx = Math.cos(ang) * 0.84;
+        const rz = Math.sin(ang) * 0.84;
+        const disc = new THREE.Mesh(new THREE.RingGeometry(0.14, 0.45, 24), rotorMat);
+        disc.rotation.x = -Math.PI / 2;
+        disc.position.set(rx, 0.11, rz);
+        g.add(disc);
+        rotors.push(disc);
+      }
+
+      const coneGeo = new THREE.ConeGeometry(1.15, 2.7, 24, 1, true);
+      coneGeo.translate(0, -1.35, 0);
+      const coneMat = new THREE.MeshBasicMaterial({
+        color: accentHex,
+        transparent: true,
+        opacity: 0,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const scanCone = new THREE.Mesh(coneGeo, coneMat);
+      g.add(scanCone);
+
+      return { group: g, rotors, coneMat, glowMat };
+    }
+
+    const ACCENTS = [0x8b74ff, 0x38bdf8, 0x34d399, 0xa78bfa, 0x60a5fa];
+    const drones = ACCENTS.map((c) => {
+      const d = createQuadcopter(c);
+      scene.add(d.group);
+      return d;
     });
 
-    // ------------------------------------------------------------------ Arka Plan Canlı 5-İHA Sürü Morphing Canvas
-    const bg = $("#swarmBg");
-    const bx = bg.getContext("2d");
-    const DRONES = Array.from({ length: 5 }, (_, i) => ({ x: 0, y: 0, tx: 0, ty: 0, i }));
-    let bgMode = "orbit";
-    let drumMode = 0;
+    // 3B Formasyon bağlantı çizgisi (Üçgen / Halka)
+    const lineMat = new THREE.LineBasicMaterial({ color: 0xa78bfa, transparent: true, opacity: 0 });
+    const lineGeo = new THREE.BufferGeometry().setFromPoints(Array.from({ length: 6 }, () => new THREE.Vector3()));
+    const formLine = new THREE.Line(lineGeo, lineMat);
+    scene.add(formLine);
 
-    function sizeBg() {
-      const dpr = Math.min(devicePixelRatio || 1, 2);
-      bg.width = Math.floor(innerWidth * dpr);
-      bg.height = Math.floor(innerHeight * dpr);
-      bx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
-    sizeBg();
-
-    function targetsFor(mode, t, W, H) {
-      const cx = W * 0.5, cy = H * 0.5;
-      const rx = Math.min(W * 0.34, 420), ry = Math.min(H * 0.28, 220);
-      if (mode === "orbit") {
-        return DRONES.map((_, i) => {
-          const a = t * 0.38 + (i * Math.PI * 2) / 5;
-          return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry * 0.72];
-        });
-      }
-      if (mode === "chaos") {
-        return DRONES.map((_, i) => [
-          cx + Math.sin(t * (0.9 + i * 0.19) + i * 2.1) * rx * 0.95,
-          cy + Math.cos(t * (0.75 + i * 0.17) + i * 1.4) * ry * 0.95,
-        ]);
-      }
-      if (mode === "triangle") {
-        const triR = Math.min(W, H) * 0.31;
-        return [
-          [cx, cy - triR * 0.95],
-          [cx - triR * 0.92, cy + triR * 0.62],
-          [cx + triR * 0.92, cy + triR * 0.62],
-          [cx - rx * 1.05, cy + ry * 0.95],
-          [cx + rx * 1.05, cy + ry * 0.95],
-        ];
-      }
-      if (mode === "bridge" || mode === "nodes" || mode === "darknodes") {
-        return DRONES.map((_, i) => [
-          W * (0.14 + i * 0.18),
-          H * (0.18 + 0.04 * Math.sin(t * 1.4 + i)),
-        ]);
-      }
-      if (mode === "drum") {
-        const ox = W * 0.72, oy = H * 0.52;
-        if (drumMode === 0) {
-          // Keşif: 5 sektör yayılımı
-          return [[ox, oy], [ox - 165, oy - 120], [ox + 165, oy - 120], [ox - 165, oy + 120], [ox + 165, oy + 120]];
-        }
-        if (drumMode === 1) {
-          // Afet: 5 paralel SAR koridoru
-          return DRONES.map((_, i) => [
-            ox - 170 + i * 85,
-            oy + Math.sin(t * 1.5 + i * 1.2) * 135,
-          ]);
-        }
-        // Sürü: dairesel devriye
-        return DRONES.map((_, i) => {
-          const a = t * 0.8 + (i * Math.PI * 2) / 5;
-          return [ox + Math.cos(a) * 155, oy + Math.sin(a) * 155];
-        });
-      }
-      return DRONES.map(() => [cx, cy]);
-    }
-
-    function drawBg(now) {
-      const t = now * 0.001;
-      const W = innerWidth, H = innerHeight;
-      bx.clearRect(0, 0, W, H);
-
-      const dark = bgMode === "darknodes" || bgMode === "finale";
-      const pts = targetsFor(bgMode, t, W, H);
-      DRONES.forEach((d, i) => {
-        d.tx = pts[i][0];
-        d.ty = pts[i][1];
-        if (d.x === 0 && d.y === 0) { d.x = d.tx; d.y = d.ty; }
-        d.x = lerp(d.x, d.tx, 0.075);
-        d.y = lerp(d.y, d.ty, 0.075);
-      });
-
-      if (bgMode !== "finale") {
-        // Formasyon veya kaos çizgileri
-        if (bgMode === "triangle") {
-          bx.strokeStyle = "rgba(124, 92, 255, 0.34)";
-          bx.lineWidth = 2;
-          bx.beginPath();
-          bx.moveTo(DRONES[0].x, DRONES[0].y);
-          bx.lineTo(DRONES[1].x, DRONES[1].y);
-          bx.lineTo(DRONES[2].x, DRONES[2].y);
-          bx.closePath();
-          bx.stroke();
-        } else if (bgMode === "chaos") {
-          bx.strokeStyle = "rgba(217, 56, 72, 0.16)";
-          bx.lineWidth = 1.4;
-          bx.setLineDash([6, 6]);
-          bx.beginPath();
-          DRONES.forEach((d, i) => {
-            const nxt = DRONES[(i + 2) % 5];
-            bx.moveTo(d.x, d.y);
-            bx.lineTo(nxt.x, nxt.y);
-          });
-          bx.stroke();
-          bx.setLineDash([]);
-        } else if (bgMode === "orbit" || (bgMode === "drum" && drumMode === 2)) {
-          bx.strokeStyle = dark ? "rgba(255,255,255,0.12)" : "rgba(29,29,31,0.1)";
-          bx.lineWidth = 1.4;
-          bx.beginPath();
-          DRONES.forEach((d, i) => (i === 0 ? bx.moveTo(d.x, d.y) : bx.lineTo(d.x, d.y)));
-          bx.closePath();
-          bx.stroke();
-        }
-
-        // Her İHA'yı temiz minimal drone ikonu olarak çiz
-        DRONES.forEach((d, i) => {
-          // Tarama halkası (Keşif/Afet)
-          if (bgMode === "drum") {
-            const r = 24 + 8 * Math.sin(t * 2.5 + i);
-            bx.fillStyle = drumMode === 1 ? "rgba(31, 138, 91, 0.08)" : "rgba(124, 92, 255, 0.08)";
-            bx.beginPath(); bx.arc(d.x, d.y, r, 0, Math.PI * 2); bx.fill();
-          }
-          // Premotio tarzı ince RGB prizma hayaleti
-          bx.fillStyle = "rgba(124, 92, 255, 0.24)";
-          bx.beginPath(); bx.arc(d.x - 2.5, d.y, 7, 0, Math.PI * 2); bx.fill();
-          bx.fillStyle = dark ? "#ffffff" : "#1d1d1f";
-          bx.beginPath(); bx.arc(d.x, d.y, 6.5, 0, Math.PI * 2); bx.fill();
-          bx.strokeStyle = dark ? "rgba(255,255,255,0.28)" : "rgba(29,29,31,0.22)";
-          bx.lineWidth = 1.2;
-          bx.beginPath(); bx.arc(d.x, d.y, 14, 0, Math.PI * 2); bx.stroke();
-        });
-      }
-
-      if (!reduce) requestAnimationFrame(drawBg);
-    }
-    requestAnimationFrame(drawBg);
-
-    // ------------------------------------------------------------------ Premotio Sağ Kenar Cetveli
-    const ruler = $("#ruler");
-    const rx = ruler.getContext("2d");
-    function drawRuler(progress, isDark) {
-      const W = ruler.width, H = ruler.height;
-      rx.clearRect(0, 0, W, H);
-      const ticks = 44;
-      const activeY = progress * (H - 20) + 10;
-      for (let i = 0; i <= ticks; i++) {
-        const y = (i / ticks) * (H - 20) + 10;
-        const dist = Math.abs(y - activeY);
-        const major = i % 5 === 0;
-        const len = dist < 14 ? 26 : major ? 16 : 9;
-        rx.strokeStyle = dist < 14
-          ? (isDark ? "#ffffff" : "#1d1d1f")
-          : (isDark ? "rgba(255,255,255,0.22)" : "rgba(29,29,31,0.2)");
-        rx.lineWidth = dist < 14 ? 2.6 : 1.3;
-        rx.beginPath();
-        rx.moveTo(W - len, y);
-        rx.lineTo(W, y);
-        rx.stroke();
-      }
-    }
-
-    // ------------------------------------------------------------------ Kapanış Kar Yağışı
-    const snow = $("#snow");
-    const sx = snow.getContext("2d");
-    let flakes = [];
-    function sizeSnow() {
-      const sec = $("#beat-7");
-      snow.width = sec.clientWidth || innerWidth;
-      snow.height = sec.clientHeight || innerHeight;
-      if (!flakes.length) {
-        flakes = Array.from({ length: 140 }, () => {
-          const l = Math.random();
-          return { x: Math.random() * snow.width, y: Math.random() * snow.height, r: 1 + l * 2.8, vy: 0.45 + l * 1.4, vx: (Math.random() - 0.5) * 0.4, ph: Math.random() * 6.28, a: 0.25 + l * 0.65 };
-        });
-      }
-    }
-    sizeSnow();
-    function drawSnow(now) {
-      const r = $("#beat-7").getBoundingClientRect();
-      if (r.top < innerHeight && r.bottom > 0) {
-        sx.clearRect(0, 0, snow.width, snow.height);
-        for (const f of flakes) {
-          f.y += f.vy;
-          f.x += f.vx + Math.sin(now / 1400 + f.ph) * 0.35;
-          if (f.y > snow.height + 6) { f.y = -6; f.x = Math.random() * snow.width; }
-          if (f.x < -6) f.x = snow.width + 6;
-          if (f.x > snow.width + 6) f.x = -6;
-          sx.fillStyle = `rgba(245, 245, 247, ${f.a})`;
-          sx.beginPath(); sx.arc(f.x, f.y, f.r, 0, Math.PI * 2); sx.fill();
-        }
-      }
-      if (!reduce) requestAnimationFrame(drawSnow);
-    }
-    requestAnimationFrame(drawSnow);
-
-    // ------------------------------------------------------------------ Ana Scroll Motoru
-    function applyBeatStep(beat, step) {
-      if (beat.dataset.active === String(step)) return;
-      beat.dataset.active = String(step);
-
-      $$(".sub-layer[data-sub]", beat).forEach((el) =>
-        el.classList.toggle("on", Number(el.dataset.sub) === step)
+    // Problem sahnesi dolaşık rota çizgisi
+    const chaosMat = new THREE.LineBasicMaterial({ color: 0xd93848, transparent: true, opacity: 0 });
+    const chaosPts = [];
+    for (let i = 0; i < 44; i++) {
+      chaosPts.push(
+        new THREE.Vector3(
+          -4.3 + Math.sin(i * 1.7) * 3.8,
+          Math.cos(i * 2.3) * 2.7,
+          Math.sin(i * 0.9) * 2.1
+        )
       );
-      $$(".dots button", beat).forEach((d, i) => d.classList.toggle("on", i === step));
+    }
+    const chaosLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(chaosPts), chaosMat);
+    scene.add(chaosLine);
 
-      // Beat 5: Bireyler (LangGraph düğümleri)
-      if (beat.id === "beat-5") {
-        const isReject = step === 1;
-        $$(".pg-node[data-node]", beat).forEach((el) => {
-          const id = Number(el.dataset.node);
-          el.classList.toggle("on", id === step);
-          el.classList.toggle("done", isReject ? id === 0 : (id === 0 && step > 0) || (id >= 2 && id < step));
-        });
-        $$(".pg-edge[data-edge]", beat).forEach((el) => {
-          const id = Number(el.dataset.edge);
-          el.classList.toggle("on", isReject ? id === 1 : id >= 2 && id <= step);
-        });
-        $$(".desk-card[data-desk]", beat).forEach((el) =>
-          el.classList.toggle("on", Number(el.dataset.desk) === step)
-        );
+    // Kapanış 3B Kar Taneleri
+    const snowCount = 260;
+    const snowPos = new Float32Array(snowCount * 3);
+    for (let i = 0; i < snowCount; i++) {
+      snowPos[i * 3] = (Math.random() - 0.5) * 28;
+      snowPos[i * 3 + 1] = (Math.random() - 0.5) * 18;
+      snowPos[i * 3 + 2] = (Math.random() - 0.5) * 14;
+    }
+    const snowGeo = new THREE.BufferGeometry();
+    snowGeo.setAttribute("position", new THREE.BufferAttribute(snowPos, 3));
+    const snowMat = new THREE.PointsMaterial({ color: 0xf5f5f7, size: 0.11, transparent: true, opacity: 0 });
+    const snowPoints = new THREE.Points(snowGeo, snowMat);
+    scene.add(snowPoints);
+
+    // ============================================================ SAĞ KENAR CETVELİ
+    const rulerCanvas = $("#edgeRuler");
+    const rctx = rulerCanvas.getContext("2d");
+    function drawEdgeRuler(p, dark) {
+      const W = rulerCanvas.width;
+      const H = rulerCanvas.height;
+      rctx.clearRect(0, 0, W, H);
+      const count = 64;
+      const focusY = p * (H - 40) + 20;
+      for (let i = 0; i <= count; i++) {
+        const y = (i / count) * (H - 40) + 20;
+        const d = Math.abs(y - focusY);
+        const near = Math.max(0, 1 - d / 36);
+        const len = 7 + near * 20 + (i % 5 === 0 ? 5 : 0);
+        rctx.strokeStyle = dark
+          ? `rgba(255,255,255,${0.18 + near * 0.8})`
+          : `rgba(29,29,31,${0.16 + near * 0.8})`;
+        rctx.lineWidth = 1 + near * 1.4;
+        rctx.beginPath();
+        rctx.moveTo(W - len, y);
+        rctx.lineTo(W, y);
+        rctx.stroke();
+      }
+    }
+
+    // ============================================================ LANGGRAPH BİREYLER & SİHİR DURUMLARI
+    const NODE_STATES = [
+      {
+        role: "1. BİREY · İMKÂN KONTROLÜ",
+        step: "DÜĞÜM 01 / 04",
+        headCls: "pf-head",
+        codeCls: "pf-code",
+        arrowDanger: false,
+        chain: ["on", "", "", ""],
+        title: "İlk birey aldı, okudu: “Bizim böyle bir imkânımız var mı?”",
+        code: "Girdi: “Üçgen şeklini oluştur” → İmkân: VAR ✓ (Sonraki bireye aktarır)",
+        tags: ["Her düğüm = Ayrı görevli birey", "Yetenek doğrulama"],
+      },
+      {
+        role: "İMKÂN YOKSA · İŞ AKIŞI BİTTİ",
+        step: "KOŞULLU DURUŞ ✕",
+        headCls: "pf-head bad",
+        codeCls: "pf-code bad",
+        arrowDanger: true,
+        chain: ["done", "stop-on", "", ""],
+        title: "İmkân yoksa uydurmaz — iş akışı tam orada biter.",
+        code: "Örnek: “Yıldız çiz” → Tanımlı yetenek yok · Sürüye 0 komut ✕",
+        tags: ["Başıboş LLM engellendi", "Sıfır halüsinasyon"],
+      },
+      {
+        role: "2. BİREY · GÖREV PLANLAYICI",
+        step: "DÜĞÜM 02 / 04",
+        headCls: "pf-head",
+        codeCls: "pf-code",
+        arrowDanger: false,
+        chain: ["done", "", "on", ""],
+        title: "Üçgen şekli nasıl oluşacak? Planlamasını yapar.",
+        code: "5 İHA arasından U2, U3, U4 seçildi · İrtifa: 35m · 39m · 43m",
+        tags: ["Geometri planı", "Çarpışmasız irtifa", "3. bireye aktarır →"],
+      },
+      {
+        role: "3. BİREY · İHA DİLİ ÇEVİRMENİ",
+        step: "DÜĞÜM 03 / UÇUŞ",
+        headCls: "pf-head ok",
+        codeCls: "pf-code",
+        arrowDanger: false,
+        chain: ["done", "", "done", "on"],
+        title: "Planı İHA’ların 8 baytlık diline çevirir — sürü harekete geçer.",
+        code: "Y>U3 GOTO @x0,y65 alt=35 [pri=1]  ·  8 Bayt TSG v2  ·  Uçuş ✓",
+        tags: ["8 Bayt Çeviri", "Deterministik Paket", "Üçgen Kilitlendi ▲"],
+      },
+    ];
+
+    const MAGIC_STATES = [
+      {
+        step: "KEŞİF DRONLARI",
+        title: "Keşif dronlarında planlamayı kolaylaştırmak ve hızlandırmak.",
+        code: "“Keşif için dağılın” → 5 sektör · tek cümleyle maksimum verim",
+        tags: ["Keşif Dronları", "Kolay Planlama", "Maksimum Verim"],
+      },
+      {
+        step: "AFET DRONLARI",
+        title: "Afet dronlarında dar bantla saniyeler içinde arama-kurtarma.",
+        code: "“Arama kurtarma moduna geçin” → 8 bayt paket · paralel tarama",
+        tags: ["Afet Dronları", "8 Bayt Haberleşme", "Hızlı Müdahale"],
+      },
+      {
+        step: "TÜM SÜRÜ DRONLARI",
+        title: "Herhangi bir sürü dronunda kolay, hızlı ve verimli yönetim.",
+        code: "“Önce üçgen, sonra keşif, sonra kare” → Tek sözle tam sürü kontrolü",
+        tags: ["Kolaylaştırmak", "Hızlandırmak", "Maksimum Verim"],
+      },
+    ];
+
+    // DOM referansları
+    const stageEl = $("#storyStage");
+    const bdLang = $("#bdLang"), bdLangWell = $("#bdLangWell");
+    const bdPrism = $("#bdPrism"), bdPrismWell = $("#bdPrismWell");
+    const scHero = $("#sc-hero"), heroL = $("#heroL"), heroR = $("#heroR"), heroB = $("#heroB");
+    const scProb = $("#sc-problem"), probBox = $("#probBox"), loadFill = $("#loadFill"), loadTxt = $("#loadTxt");
+    const scWipe1 = $("#sc-wipe1"), ride1 = $("#ride1");
+    const scLang = $("#sc-lang"), wbWin = $("#wbWin"), wbMask = $("#wbMask"), wbList = $("#wbList"), byteFill = $("#byteFill"), byteNum = $("#byteNum");
+    const scLlm = $("#sc-llm"), llmTitle = $("#llmTitle"), llmCards = $("#llmCards");
+    const scWipe2 = $("#sc-wipe2"), ride2 = $("#ride2");
+    const scNodes = $("#sc-nodes"), nodeVp = $("#nodeVp"), nodeDrum = $("#nodeDrum"), nodeRows = $$(".drum-row", nodeDrum), nodeArrow = $("#nodeArrow");
+    const nfHead = $("#nfHead"), nfRole = $("#nfRole"), nfStep = $("#nfStep"), nfTitle = $("#nfTitle"), nfCode = $("#nfCode"), nfTags = $("#nfTags");
+    const chainPills = $$(".nc-pill", $("#nodeChain"));
+    const scMagic = $("#sc-magic"), magicVp = $("#magicVp"), magicDrum = $("#magicDrum"), magicRows = $$(".drum-row", magicDrum);
+    const mfStep = $("#mfStep"), mfTitle = $("#mfTitle"), mfCode = $("#mfCode"), mfTags = $("#mfTags");
+    const scFinale = $("#sc-finale"), finBox = $("#finBox");
+
+    function setLayerOpacity(el, op) {
+      el.style.opacity = op.toFixed(3);
+      el.classList.toggle("is-on", op > 0.012);
+    }
+
+    // İlk ölçüm
+    requestAnimationFrame(measureSlots);
+
+    let lastNodeIdx = -1;
+    let lastMagicIdx = -1;
+    let smoothP = 0;
+
+    // ============================================================ 60FPS KESİNTİSİZ ZAMAN ÇİZELGESİ
+    function renderTimeline(p, timeSec) {
+      hud.classList.toggle("show", p > 0.035);
+      let activeNav = 0;
+      for (const st of STOPS) if (p >= st.p - 0.016) activeNav = st.nav;
+      hudBtns.forEach((b, i) => b.classList.toggle("on", i === activeNav));
+
+      // Sahne 8'de yerinde #f5f5f7 -> #000000 renk geçişi (hiçbir sayfa kenarı kaymaz!)
+      const darkT = smooth(0.966, 0.992, p);
+      const bgVal = Math.round(lerp(245, 0, darkT));
+      const bgValB = Math.round(lerp(247, 0, darkT));
+      stageEl.style.backgroundColor = `rgb(${bgVal},${bgVal},${bgValB})`;
+      document.body.classList.toggle("is-dark", darkT > 0.5);
+      drawEdgeRuler(p, darkT > 0.5);
+
+      // ---------------- SAHNE 0: AÇILIŞ (0.00 -> 0.095, kesintisiz çapraz geçiş)
+      const opHero = 1 - smooth(0.06, 0.10, p);
+      setLayerOpacity(scHero, opHero);
+      if (opHero > 0.01) {
+        const out = smooth(0.04, 0.10, p);
+        heroL.style.transform = `translate3d(${-out * 130}px, ${-out * 36}px, 0)`;
+        heroR.style.transform = `translate3d(${out * 130}px, ${-out * 36}px, 0)`;
+        heroB.style.transform = `translate3d(0, ${out * 56}px, 0)`;
       }
 
-      // Beat 6: Premotio kinetik davul (Keşif / Afet / Sürü)
-      if (beat.id === "beat-6") {
-        drumMode = step;
-        $$(".drum-word[data-drum]", beat).forEach((el) => el.classList.toggle("on", Number(el.dataset.drum) === step));
-        $$(".dc-pane[data-dc]", beat).forEach((el) => el.classList.toggle("on", Number(el.dataset.dc) === step));
+      // ---------------- SAHNE 1: PROBLEM (0.065 -> 0.19)
+      const opProb = band(0.068, 0.105, 0.165, 0.195, p);
+      setLayerOpacity(scProb, opProb);
+      if (opProb > 0.01) {
+        const slide = (1 - smooth(0.068, 0.108, p)) * 64 - smooth(0.165, 0.195, p) * 64;
+        probBox.style.transform = `translate3d(0, calc(-50% + ${slide}px), 0)`;
+        const grow = smooth(0.085, 0.155, p);
+        loadFill.style.width = `${lerp(48, 98, grow)}%`;
+        loadTxt.textContent = grow < 0.35 ? "1 İHA · ZOR" : "5+ İHA · KATLANAN YÜK";
       }
-    }
 
-    function allStops() {
-      const out = [0];
-      beats.forEach((b, idx) => {
-        if (idx === 0) return;
-        const n = Number(b.dataset.steps || 1);
-        for (let i = 0; i < n; i++) out.push(stepScrollY(b, i, n));
+      // ---------------- SAHNE 2: YATAY KESİŞ 1 (0.172 -> 0.285, dinamik scrollWidth ile tam cümle okunur!)
+      const opW1 = band(0.172, 0.195, 0.262, 0.286, p);
+      setLayerOpacity(scWipe1, opW1);
+      if (opW1 > 0.01) {
+        const t = invLerp(0.178, 0.278, p);
+        const startX = innerWidth * 0.18;
+        const endX = -Math.max(200, ride1.scrollWidth - innerWidth * 0.84);
+        ride1.style.transform = `translate3d(${lerp(startX, endX, t)}px, 0, 0)`;
+      }
+
+      // ---------------- SAHNE 3: DETERMİNİSTİK DİL & 8 BAYT (0.268 -> 0.472)
+      const opLang = band(0.268, 0.298, 0.445, 0.476, p);
+      setLayerOpacity(scLang, opLang);
+      setLayerOpacity(bdLang, opLang);
+      if (opLang > 0.01) {
+        const sub = invLerp(0.308, 0.425, p);
+        const w0 = $("#wbi0"), w1 = $("#wbi1"), w2 = $("#wbi2");
+        const maskCenter = (wbMask.clientHeight || 460) * 0.5;
+        const centers = [
+          w0.offsetTop + w0.offsetHeight * 0.5,
+          w1.offsetTop + w1.offsetHeight * 0.5,
+          w2.offsetTop + w2.offsetHeight * 0.5,
+        ];
+        const sIdx = sub * 2;
+        const cLow = centers[Math.floor(clamp(sIdx, 0, 2))];
+        const cHigh = centers[Math.ceil(clamp(sIdx, 0, 2))];
+        const activeCenter = lerp(cLow, cHigh, sIdx - Math.floor(sIdx));
+        wbList.style.transform = `translate3d(0, ${maskCenter - activeCenter}px, 0)`;
+
+        [w0, w1, w2].forEach((el, k) => {
+          const dist = Math.abs(k - sIdx);
+          el.style.opacity = clamp(1 - dist * 0.72, 0.22, 1).toFixed(3);
+        });
+
+        // 148 B -> 8 B canlı kapsül daralması
+        const shrink = smooth(0.55, 0.92, sub);
+        byteFill.style.width = `${lerp(98, 38, shrink)}%`;
+        byteNum.textContent = `${Math.round(lerp(148, 8, shrink))} B`;
+
+        const sc = lerp(0.95, 1, smooth(0.268, 0.302, p));
+        wbWin.style.transform = `scale(${sc})`;
+        bdLangWell.style.transform = `scale(${sc})`;
+      }
+
+      // ---------------- SAHNE 4: LLM KÖPRÜSÜ (0.455 -> 0.578)
+      const opLlm = band(0.455, 0.488, 0.55, 0.58, p);
+      setLayerOpacity(scLlm, opLlm);
+      if (opLlm > 0.01) {
+        const openT = smooth(0.468, 0.515, p);
+        llmTitle.style.transform = `translate3d(0, ${lerp(48, 0, openT)}px, 0)`;
+        llmCards.style.transform = `translate3d(0, ${lerp(76, 0, openT)}px, 0) scale(${lerp(0.96, 1, openT)})`;
+        llmCards.style.opacity = openT.toFixed(3);
+      }
+
+      // ---------------- SAHNE 5: YATAY KESİŞ 2 (0.562 -> 0.648, dinamik scrollWidth)
+      const opW2 = band(0.562, 0.582, 0.628, 0.65, p);
+      setLayerOpacity(scWipe2, opW2);
+      if (opW2 > 0.01) {
+        const t = invLerp(0.568, 0.642, p);
+        const startX = innerWidth * 0.22;
+        const endX = -Math.max(160, ride2.scrollWidth - innerWidth * 0.84);
+        ride2.style.transform = `translate3d(${lerp(startX, endX, t)}px, 0, 0)`;
+      }
+
+      // ---------------- SAHNE 6: LANGGRAPH BİREYLER TAMBURU (0.635 -> 0.865)
+      const opNodes = band(0.635, 0.662, 0.842, 0.868, p);
+      setLayerOpacity(scNodes, opNodes);
+      if (opNodes > 0.01) {
+        const nt = invLerp(0.674, 0.826, p) * 3; // 0..3 sürekli indeks
+        const vpHalf = (nodeVp.clientHeight || 500) * 0.5;
+        const rowH = 112;
+        const centerOffset = vpHalf - rowH * 0.5 - nt * rowH;
+        nodeDrum.style.transform = `translate3d(0, ${centerOffset}px, 0)`;
+        nodeRows.forEach((row, i) => {
+          const dist = Math.abs(i - nt);
+          const focus = clamp(1 - dist * 0.78, 0.14, 1);
+          const indent = clamp(1 - dist, 0, 1) * 68;
+          row.style.opacity = focus.toFixed(3);
+          row.style.transform = `translate3d(${indent}px, 0, 0)`;
+        });
+
+        const idx = clamp(Math.round(nt), 0, 3);
+        if (idx !== lastNodeIdx) {
+          lastNodeIdx = idx;
+          const st = NODE_STATES[idx];
+          nfHead.className = st.headCls;
+          nfCode.className = st.codeCls;
+          nodeArrow.classList.toggle("danger", st.arrowDanger);
+          nfRole.textContent = st.role;
+          nfStep.textContent = st.step;
+          nfTitle.textContent = st.title;
+          nfCode.textContent = st.code;
+          nfTags.innerHTML = st.tags.map((t) => `<span>${t}</span>`).join("");
+          chainPills.forEach((pill, pi) => {
+            pill.className = `nc-pill ${st.chain[pi] || ""}`.trim();
+          });
+        }
+      }
+
+      // ---------------- SAHNE 7: SİHİR — KEŞİF · AFET · SÜRÜ TAMBURU (0.852 -> 0.978)
+      const opMagic = band(0.852, 0.876, 0.96, 0.98, p);
+      setLayerOpacity(scMagic, opMagic);
+      // Sağdaki koyu prizma kuyusu Sahne 6'dan Sahne 7'ye kesintisiz kalır!
+      setLayerOpacity(bdPrism, Math.max(opNodes, opMagic));
+
+      let magicContinuous = 0;
+      if (opMagic > 0.01) {
+        magicContinuous = invLerp(0.884, 0.954, p) * 2; // 0..2 sürekli indeks
+        const vpHalf = (magicVp.clientHeight || 500) * 0.5;
+        const rowH = 124;
+        const centerOffset = vpHalf - rowH * 0.5 - magicContinuous * rowH;
+        magicDrum.style.transform = `translate3d(0, ${centerOffset}px, 0)`;
+        magicRows.forEach((row, i) => {
+          const dist = Math.abs(i - magicContinuous);
+          const focus = clamp(1 - dist * 0.78, 0.14, 1);
+          const indent = clamp(1 - dist, 0, 1) * 76;
+          row.style.opacity = focus.toFixed(3);
+          row.style.transform = `translate3d(${indent}px, 0, 0)`;
+        });
+
+        const mIdx = clamp(Math.round(magicContinuous), 0, 2);
+        if (mIdx !== lastMagicIdx) {
+          lastMagicIdx = mIdx;
+          const ms = MAGIC_STATES[mIdx];
+          mfStep.textContent = ms.step;
+          mfTitle.textContent = ms.title;
+          mfCode.textContent = ms.code;
+          mfTags.innerHTML = ms.tags.map((t) => `<span>${t}</span>`).join("");
+        }
+      }
+
+      // ---------------- SAHNE 8: KAPANIŞ (0.972 -> 1.00)
+      const opFin = smooth(0.974, 0.994, p);
+      setLayerOpacity(scFinale, opFin);
+      if (opFin > 0.01) {
+        finBox.style.transform = `translate3d(0, ${lerp(34, 0, opFin)}px, 0)`;
+      }
+
+      // ============================================================ THREE.JS 3B SÜREKLİ KOREOGRAFİ
+      const wChaos = band(0.068, 0.105, 0.17, 0.205, p);
+      const wWipe1 = band(0.175, 0.20, 0.26, 0.285, p);
+      const wTri = band(0.268, 0.30, 0.445, 0.476, p);
+      const wBridge = band(0.455, 0.488, 0.625, 0.652, p);
+      const wNodes = band(0.635, 0.665, 0.842, 0.868, p);
+      const wMagic = band(0.852, 0.878, 0.96, 0.982, p);
+      const wFin = smooth(0.968, 0.995, p);
+
+      chaosMat.opacity = wChaos * 0.45;
+      chaosLine.rotation.y = timeSec * 0.22;
+
+      const wb = slotAnchors.wb;
+      const pr = slotAnchors.prism;
+
+      // Sol vitrin (#wbSlot) içinde piksel-hizalı 3B eşkenar üçgen (U1..U3 üçgen, U4..U5 yedek)
+      const wbTriPts = [
+        [wb.x, wb.y + wb.ry * 0.86, 0.6],
+        [wb.x - wb.rx * 0.82, wb.y - wb.ry * 0.62, 0.6],
+        [wb.x + wb.rx * 0.82, wb.y - wb.ry * 0.62, 0.6],
+        [wb.x - wb.rx * 1.05, wb.y + wb.ry * 0.55, -1.6],
+        [wb.x + wb.rx * 1.05, wb.y + wb.ry * 0.55, -1.6],
+      ];
+
+      // Sağ prizma vitrini (#nodeSlot) içinde 3B eşkenar üçgen
+      const prTriPts = [
+        [pr.x, pr.y + pr.ry * 0.84, 0.6],
+        [pr.x - pr.rx * 0.78, pr.y - pr.ry * 0.62, 0.6],
+        [pr.x + pr.rx * 0.78, pr.y - pr.ry * 0.62, 0.6],
+        [pr.x - pr.rx * 1.05, pr.y + pr.ry * 0.5, -1.6],
+        [pr.x + pr.rx * 1.05, pr.y + pr.ry * 0.5, -1.6],
+      ];
+
+      drones.forEach((d, i) => {
+        // Varsayılan (Hero): Merkezde zarif 3B eğik halka yörüngesi
+        const ang = timeSec * 0.55 + (i * Math.PI * 2) / 5;
+        let tx = Math.cos(ang) * 4.4;
+        let ty = Math.sin(ang) * 1.45 - 0.15;
+        let tz = Math.sin(ang) * 3.1;
+
+        // Sahne 1 (Problem): Sol yarıda karmaşık dolaşık rotalar
+        if (wChaos > 0.001) {
+          const cx = -4.3 + Math.sin(timeSec * (1.35 + i * 0.24) + i * 1.9) * 3.0;
+          const cy = Math.cos(timeSec * (1.15 + i * 0.22) + i * 2.4) * 2.3;
+          const cz = Math.sin(timeSec * 0.9 + i) * 1.8;
+          tx = lerp(tx, cx, wChaos);
+          ty = lerp(ty, cy, wChaos);
+          tz = lerp(tz, cz, wChaos);
+        }
+
+        // Sahne 2 (Yatay Kesiş 1): Yazının arkasında sakin ufuk dizilimi
+        if (wWipe1 > 0.001) {
+          const wx = (i - 2) * 3.0;
+          const wy = 2.5 + Math.sin(timeSec * 1.5 + i) * 0.25;
+          tx = lerp(tx, wx, wWipe1);
+          ty = lerp(ty, wy, wWipe1);
+          tz = lerp(tz, -1.0, wWipe1);
+        }
+
+        // Sahne 3 (8 Bayt Dil): Sol koyu vitrin boşluğunun TAM ORTASINDA net 3B ÜÇGEN
+        if (wTri > 0.001) {
+          tx = lerp(tx, wbTriPts[i][0], wTri);
+          ty = lerp(ty, wbTriPts[i][1] + Math.sin(timeSec * 2 + i) * 0.06, wTri);
+          tz = lerp(tz, wbTriPts[i][2], wTri);
+        }
+
+        // Sahne 4 & 5 (LLM Köprüsü): Orta boşlukta temiz yay formasyonu
+        if (wBridge > 0.001) {
+          const bx = (i - 2) * 2.65;
+          const by = 0.45 + Math.cos((i - 2) * 0.55) * 0.55 + Math.sin(timeSec * 1.6 + i) * 0.12;
+          tx = lerp(tx, bx, wBridge);
+          ty = lerp(ty, by, wBridge);
+          tz = lerp(tz, -0.4, wBridge);
+        }
+
+        // Sahne 6 (LangGraph Bireyler): Sağ prizma vitrini içinde düğüme göre canlı tepki
+        if (wNodes > 0.001) {
+          const nt = invLerp(0.674, 0.826, p) * 3;
+          const formT = smooth(1.45, 2.75, nt); // 01 & 02'de bekleme dizisi, 03 & 04'te 3B Üçgen!
+          const standX = pr.x + (i - 2) * (pr.rx * 0.46);
+          const standY = pr.y + Math.sin(timeSec * 1.6 + i) * 0.08;
+          const nx = lerp(standX, prTriPts[i][0], formT);
+          const ny = lerp(standY, prTriPts[i][1], formT);
+          const nz = lerp(0.3, prTriPts[i][2], formT);
+          tx = lerp(tx, nx, wNodes);
+          ty = lerp(ty, ny, wNodes);
+          tz = lerp(tz, nz, wNodes);
+        }
+
+        // Sahne 7 (Sihir: Keşif -> Afet -> Sürü): Sağ prizma vitrini içinde 3 mod dönüşümü
+        let coneOp = 0;
+        if (wMagic > 0.001) {
+          // Keşif: 5 sektör yayılımı
+          const kPos = [
+            [pr.x, pr.y + 0.1, 0.5],
+            [pr.x - pr.rx * 0.78, pr.y + pr.ry * 0.68, 0.2],
+            [pr.x + pr.rx * 0.78, pr.y + pr.ry * 0.68, 0.2],
+            [pr.x - pr.rx * 0.78, pr.y - pr.ry * 0.58, 0.5],
+            [pr.x + pr.rx * 0.78, pr.y - pr.ry * 0.58, 0.5],
+          ][i];
+          // Afet: 5 paralel arama-kurtarma tarama şeridi
+          const aPos = [
+            pr.x + (i - 2) * (pr.rx * 0.46),
+            pr.y + Math.sin(timeSec * 2.0 + i * 1.1) * (pr.ry * 0.62),
+            0.45,
+          ];
+          // Sürü: Senkron yörünge halkası
+          const sa = timeSec * 1.2 + (i * Math.PI * 2) / 5;
+          const sPos = [
+            pr.x + Math.cos(sa) * (pr.rx * 0.76),
+            pr.y + Math.sin(sa) * (pr.ry * 0.68),
+            Math.sin(sa) * 0.7,
+          ];
+
+          const t01 = clamp(magicContinuous, 0, 1);
+          const t12 = clamp(magicContinuous - 1, 0, 1);
+          let mx = lerp(kPos[0], aPos[0], t01);
+          let my = lerp(kPos[1], aPos[1], t01);
+          let mz = lerp(kPos[2], aPos[2], t01);
+          mx = lerp(mx, sPos[0], t12);
+          my = lerp(my, sPos[1], t12);
+          mz = lerp(mz, sPos[2], t12);
+
+          tx = lerp(tx, mx, wMagic);
+          ty = lerp(ty, my, wMagic);
+          tz = lerp(tz, mz, wMagic);
+          coneOp = wMagic * (0.24 - 0.1 * t12);
+        }
+
+        // Sahne 8 (Kapanış): Gece göğüne yükseliş
+        if (wFin > 0.001) {
+          ty = lerp(ty, 9.2, wFin);
+        }
+
+        d.group.position.x = lerp(d.group.position.x, tx, 0.14);
+        d.group.position.y = lerp(d.group.position.y, ty, 0.14);
+        d.group.position.z = lerp(d.group.position.z, tz, 0.14);
+        d.group.rotation.z = Math.sin(timeSec * 1.7 + i) * 0.07;
+        d.group.rotation.x = Math.cos(timeSec * 1.3 + i) * 0.07 + 0.18;
+        d.coneMat.opacity = coneOp;
+        for (const r of d.rotors) r.rotation.z += 0.44;
       });
-      return out;
+
+      // Üçgen veya halka bağlantı çizgisi
+      const showTriLine = Math.max(wTri, wNodes * smooth(0.75, 0.81, p));
+      const showRingLine = Math.max((1 - smooth(0.04, 0.09, p)) * 0.35, wMagic * smooth(0.93, 0.952, p) * 0.75);
+      lineMat.opacity = Math.max(showTriLine * 0.92, showRingLine);
+      if (lineMat.opacity > 0.01) {
+        const posArr = formLine.geometry.attributes.position;
+        const cnt = showTriLine >= showRingLine ? 3 : 5;
+        for (let k = 0; k < 6; k++) {
+          const src = drones[k % cnt].group.position;
+          posArr.setXYZ(k, src.x, src.y, src.z);
+        }
+        posArr.needsUpdate = true;
+      }
+
+      // Kapanış 3B Kar Yağışı
+      snowMat.opacity = wFin * 0.85;
+      if (wFin > 0.01) {
+        const sp = snowGeo.attributes.position;
+        for (let i = 0; i < snowCount; i++) {
+          let y = sp.getY(i) - 0.036;
+          let x = sp.getX(i) + Math.sin(timeSec + i) * 0.006;
+          if (y < -9) y = 9;
+          sp.setXY(i, x, y);
+        }
+        sp.needsUpdate = true;
+      }
+
+      renderer.render(scene, camera);
     }
 
-    function onScroll() {
-      const total = Math.max(1, document.documentElement.scrollHeight - innerHeight);
-      const prog = clamp(scrollY / total);
-      topNav.classList.toggle("show", scrollY > innerHeight * 0.45);
-
-      let activeIdx = 0;
-      beats.forEach((b, i) => {
-        const r = b.getBoundingClientRect();
-        if (r.top <= innerHeight * 0.45) activeIdx = i;
-        const n = Number(b.dataset.steps || 1);
-        const scrollable = Math.max(1, r.height - innerHeight);
-        const p = clamp(-r.top / scrollable, 0, 0.9999);
-        applyBeatStep(b, Math.floor(p * n));
-      });
-
-      const curBeat = beats[activeIdx];
-      bgMode = curBeat.dataset.bg || "orbit";
-      const isDark = curBeat.classList.contains("dark") || curBeat.classList.contains("finale");
-      document.body.classList.toggle("on-dark", isDark);
-      navBtns.forEach((btn, i) => btn.classList.toggle("on", i === activeIdx));
-      drawRuler(prog, isDark);
+    // 60fps sönümlü zaman çizelgesi döngüsü
+    function tick(now) {
+      const maxS = Math.max(1, document.documentElement.scrollHeight - innerHeight);
+      const targetP = clamp(scrollY / maxS);
+      smoothP += (targetP - smoothP) * 0.12;
+      if (Math.abs(targetP - smoothP) < 0.00004) smoothP = targetP;
+      renderTimeline(smoothP, now * 0.001);
+      requestAnimationFrame(tick);
     }
+    requestAnimationFrame(tick);
 
-    addEventListener("scroll", () => requestAnimationFrame(onScroll), { passive: true });
-    addEventListener("resize", () => { sizeBg(); sizeSnow(); onScroll(); });
-    onScroll();
+    addEventListener("resize", () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+      measureSlots();
+    });
 
-    // Sunucu klavye kontrolü: ↓ / → / Space sonraki adım, ↑ / ← önceki adım, 1–8 bölüm atla
+    // Sunucu klavye kontrolü: → / ↓ / Space sonraki konuşma durağına pürüzsüzce akar
     addEventListener("keydown", (e) => {
-      if (/^[1-8]$/.test(e.key)) return goBeat(Number(e.key) - 1);
+      if (/^[1-7]$/.test(e.key)) {
+        e.preventDefault();
+        scrollToProgress(STOPS[NAV_GROUPS[Number(e.key) - 1].stop].p);
+        return;
+      }
+      const maxS = Math.max(1, document.documentElement.scrollHeight - innerHeight);
+      const curP = scrollY / maxS;
       if (e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === "PageDown" || e.key === " ") {
         e.preventDefault();
-        const next = allStops().find((y) => y > scrollY + 30);
-        if (next !== undefined) scrollTo({ top: next, behavior: reduce ? "auto" : "smooth" });
+        const nxt = STOPS.find((s) => s.p > curP + 0.016);
+        if (nxt) scrollToProgress(nxt.p);
       } else if (e.key === "ArrowLeft" || e.key === "ArrowUp" || e.key === "PageUp") {
         e.preventDefault();
-        const prev = [...allStops()].reverse().find((y) => y < scrollY - 30);
-        if (prev !== undefined) scrollTo({ top: prev, behavior: reduce ? "auto" : "smooth" });
+        const prv = [...STOPS].reverse().find((s) => s.p < curP - 0.016);
+        if (prv) scrollToProgress(prv.p);
       }
     });
   </script>
