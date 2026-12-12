@@ -210,10 +210,11 @@
     .paren-window {
       display: inline-flex;
       align-items: baseline;
+      margin-top: 0.05em;
     }
     .paren-clip {
       display: inline-block;
-      height: 1.02em;
+      height: 1.24em;
       overflow: hidden;
       vertical-align: bottom;
     }
@@ -223,18 +224,19 @@
       animation: wordRoll 8s var(--ease) infinite;
     }
     .paren-track span {
-      height: 1.02em;
+      height: 1.24em;
+      line-height: 1.24em;
       display: flex;
       align-items: center;
       justify-content: flex-end;
       color: var(--accent);
     }
     @keyframes wordRoll {
-      0%, 20% { transform: translateY(0); }
-      26%, 46% { transform: translateY(-1.02em); }
-      52%, 72% { transform: translateY(-2.04em); }
-      78%, 95% { transform: translateY(-3.06em); }
-      100% { transform: translateY(0); }
+      0%, 20% { transform: translateY(0%); }
+      26%, 46% { transform: translateY(-25%); }
+      52%, 72% { transform: translateY(-50%); }
+      78%, 95% { transform: translateY(-75%); }
+      100% { transform: translateY(0%); }
     }
 
     .hero-bottom {
