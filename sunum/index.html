@@ -210,11 +210,10 @@
     .paren-window {
       display: inline-flex;
       align-items: baseline;
-      gap: 3px;
     }
     .paren-clip {
       display: inline-block;
-      height: 0.98em;
+      height: 1.02em;
       overflow: hidden;
       vertical-align: bottom;
     }
@@ -224,7 +223,7 @@
       animation: wordRoll 8s var(--ease) infinite;
     }
     .paren-track span {
-      height: 0.98em;
+      height: 1.02em;
       display: flex;
       align-items: center;
       justify-content: flex-end;
@@ -232,9 +231,9 @@
     }
     @keyframes wordRoll {
       0%, 20% { transform: translateY(0); }
-      26%, 46% { transform: translateY(-0.98em); }
-      52%, 72% { transform: translateY(-1.96em); }
-      78%, 95% { transform: translateY(-2.94em); }
+      26%, 46% { transform: translateY(-1.02em); }
+      52%, 72% { transform: translateY(-2.04em); }
+      78%, 95% { transform: translateY(-3.06em); }
       100% { transform: translateY(0); }
     }
 
@@ -370,14 +369,21 @@
       height: 100%;
       width: 100%;
     }
+    .ride-wrap.centered {
+      justify-content: center;
+    }
     .ride-line {
       white-space: nowrap;
       font-weight: 500;
-      font-size: clamp(54px, 6.8vw, 102px);
-      line-height: 0.94;
+      font-size: clamp(50px, 6.2vw, 92px);
+      line-height: 0.96;
       letter-spacing: -0.032em;
       will-change: transform;
-      padding: 0 6vw;
+      padding: 0 var(--margin);
+    }
+    .ride-line.fit {
+      font-size: clamp(34px, 3.95vw, 58px);
+      padding: 0 var(--margin);
     }
     .ride-line em {
       font-style: normal;
@@ -651,7 +657,7 @@
     /* ============================================================ SAHNE 6 & 7: KİNETİK TAMBUR (.categories) */
     .drum-scene {
       position: absolute;
-      inset: 72px var(--margin) 46px;
+      inset: 108px var(--margin) 42px;
       display: grid;
       grid-template-columns: 0.96fr 1.04fr;
       gap: clamp(24px, 3.8vw, 52px);
@@ -659,7 +665,7 @@
     }
     .scene-eyebrow {
       position: absolute;
-      top: 26px;
+      top: 76px;
       left: var(--margin);
       font: 600 11.5px var(--mono);
       letter-spacing: 0.14em;
@@ -670,7 +676,7 @@
       display: flex;
       align-items: center;
       gap: 18px;
-      height: min(540px, 72svh);
+      height: min(510px, 68svh);
     }
     .drum-viewport {
       position: relative;
@@ -685,12 +691,12 @@
       left: 0;
       top: 50%;
       transform: translateY(-50%);
-      font-size: clamp(40px, 4.6vw, 66px);
+      font-size: clamp(36px, 4vw, 58px);
       font-weight: 500;
       line-height: 1;
       color: var(--fg);
       z-index: 2;
-      transition: color 0.25s;
+      transition: color 0.22s;
     }
     .drum-arrow.danger { color: #d93848; }
     .drum-track {
@@ -702,7 +708,7 @@
       height: 112px;
       display: flex;
       align-items: center;
-      font-size: clamp(40px, 4.9vw, 72px);
+      font-size: clamp(38px, 4.6vw, 68px);
       font-weight: 500;
       line-height: 0.96;
       letter-spacing: -0.03em;
@@ -714,14 +720,14 @@
     }
     .drum-row.big {
       height: 124px;
-      font-size: clamp(54px, 6.5vw, 94px);
+      font-size: clamp(52px, 6.2vw, 90px);
     }
 
     /* Sağ prizma vitrin kabuğu (arka planı Katman 0'da, ortasında Katman 2'deki 3B İHA'lar net uçar) */
     .prism-frame {
       position: relative;
       width: 100%;
-      height: min(600px, 74svh);
+      height: min(575px, 71svh);
       border-radius: 26px;
       border: 1px solid rgba(255, 255, 255, 0.14);
       padding: 24px 28px;
@@ -934,16 +940,16 @@
         <h1 class="display-xl hero-left" id="heroL">Konuşan<br>İHA.</h1>
         <div class="display-xl hero-right" id="heroR">
           <span>İlk bakışta</span>
-          <span class="paren-window">(
+          <span class="paren-window">
             <span class="paren-clip">
               <span class="paren-track">
-                <span>absürt</span>
-                <span>bir metafor</span>
-                <span>ortak dil</span>
-                <span>8 bayt</span>
+                <span>(absürt)</span>
+                <span>(bir metafor)</span>
+                <span>(ortak dil)</span>
+                <span>(8 bayt)</span>
               </span>
             </span>
-          )</span>
+          </span>
         </div>
       </div>
 
@@ -1075,8 +1081,8 @@
 
     <!-- SAHNE 5: YATAY KESİŞ 2 ("Ama bir LLM'i başıboş bırakmak olmaz -> LangGraph") -->
     <section class="scene" id="sc-wipe2">
-      <div class="ride-wrap">
-        <div class="ride-line" id="ride2">Ama bir LLM’i başıboş bırakmak olmaz → <em>(LangGraph)</em></div>
+      <div class="ride-wrap centered">
+        <div class="ride-line fit" id="ride2">Ama bir LLM’i başıboş bırakmak olmaz → <em>(LangGraph)</em></div>
       </div>
     </section>
 
@@ -1194,20 +1200,20 @@
     // Konuşma metnindeki her cümleye karşılık gelen 17 akıcı durak noktası
     const STOPS = [
       { p: 0.000, nav: 0, label: "Açılış" },
-      { p: 0.115, nav: 1, label: "Problem" },
-      { p: 0.202, nav: 1, label: "Ortak Dil?" },
-      { p: 0.246, nav: 1, label: "Konuşsak?" },
+      { p: 0.118, nav: 1, label: "Problem" },
+      { p: 0.198, nav: 1, label: "Ortak Dil?" },
+      { p: 0.250, nav: 1, label: "Konuşsak?" },
       { p: 0.312, nav: 2, label: "Deterministik Dil" },
-      { p: 0.365, nav: 2, label: "Üçgen Oluştur" },
-      { p: 0.422, nav: 2, label: "Sadece 8 Bayt" },
+      { p: 0.366, nav: 2, label: "Üçgen Oluştur" },
+      { p: 0.425, nav: 2, label: "Sadece 8 Bayt" },
       { p: 0.512, nav: 3, label: "LLM" },
-      { p: 0.600, nav: 4, label: "LangGraph" },
-      { p: 0.676, nav: 4, label: "1. Birey" },
-      { p: 0.726, nav: 4, label: "Yoksa Dur" },
-      { p: 0.776, nav: 4, label: "2. Birey" },
+      { p: 0.602, nav: 4, label: "LangGraph" },
+      { p: 0.674, nav: 4, label: "1. Birey" },
+      { p: 0.725, nav: 4, label: "Yoksa Dur" },
+      { p: 0.775, nav: 4, label: "2. Birey" },
       { p: 0.826, nav: 4, label: "3. Birey" },
-      { p: 0.885, nav: 5, label: "Keşif" },
-      { p: 0.920, nav: 5, label: "Afet" },
+      { p: 0.884, nav: 5, label: "Keşif" },
+      { p: 0.919, nav: 5, label: "Afet" },
       { p: 0.954, nav: 5, label: "Sürü" },
       { p: 1.000, nav: 6, label: "Teşekkürler" },
     ];
@@ -1228,7 +1234,8 @@
 
     function scrollToProgress(targetP) {
       const maxS = Math.max(1, document.documentElement.scrollHeight - innerHeight);
-      scrollTo({ top: clamp(targetP) * maxS, behavior: "smooth" });
+      // smoothP kendi 60fps üstel sönümlemesini yaptığı için çift gecikme (double-smoothing) oluşmaması adına auto kullanılır
+      scrollTo({ top: clamp(targetP) * maxS, behavior: "auto" });
     }
     hudBtns.forEach((b, i) => b.addEventListener("click", () => scrollToProgress(STOPS[NAV_GROUPS[i].stop].p)));
     $$("[data-jump]").forEach((el) =>
@@ -1543,35 +1550,42 @@
       document.body.classList.toggle("is-dark", darkT > 0.5);
       drawEdgeRuler(p, darkT > 0.5);
 
-      // ---------------- SAHNE 0: AÇILIŞ (0.00 -> 0.095, kesintisiz çapraz geçiş)
-      const opHero = 1 - smooth(0.06, 0.10, p);
+      // ---------------- SAHNE 0: AÇILIŞ (0.00 -> 0.076, alt bar çarpışmasız temiz geçiş)
+      const opHero = 1 - smooth(0.032, 0.075, p);
       setLayerOpacity(scHero, opHero);
       if (opHero > 0.01) {
-        const out = smooth(0.04, 0.10, p);
+        const out = smooth(0.025, 0.075, p);
         heroL.style.transform = `translate3d(${-out * 130}px, ${-out * 36}px, 0)`;
         heroR.style.transform = `translate3d(${out * 130}px, ${-out * 36}px, 0)`;
-        heroB.style.transform = `translate3d(0, ${out * 56}px, 0)`;
+        heroB.style.transform = `translate3d(0, ${out * 64}px, 0)`;
       }
 
-      // ---------------- SAHNE 1: PROBLEM (0.065 -> 0.19)
-      const opProb = band(0.068, 0.105, 0.165, 0.195, p);
+      // ---------------- SAHNE 1: PROBLEM (0.074 -> 0.188)
+      const opProb = band(0.074, 0.106, 0.162, 0.188, p);
       setLayerOpacity(scProb, opProb);
       if (opProb > 0.01) {
-        const slide = (1 - smooth(0.068, 0.108, p)) * 64 - smooth(0.165, 0.195, p) * 64;
+        const slide = (1 - smooth(0.074, 0.108, p)) * 60 - smooth(0.162, 0.188, p) * 60;
         probBox.style.transform = `translate3d(0, calc(-50% + ${slide}px), 0)`;
-        const grow = smooth(0.085, 0.155, p);
+        $("#chaosTags").style.opacity = smooth(0.086, 0.112, p).toFixed(3);
+        const grow = smooth(0.088, 0.152, p);
         loadFill.style.width = `${lerp(48, 98, grow)}%`;
         loadTxt.textContent = grow < 0.35 ? "1 İHA · ZOR" : "5+ İHA · KATLANAN YÜK";
       }
 
-      // ---------------- SAHNE 2: YATAY KESİŞ 1 (0.172 -> 0.285, dinamik scrollWidth ile tam cümle okunur!)
-      const opW1 = band(0.172, 0.195, 0.262, 0.286, p);
+      // ---------------- SAHNE 2: YATAY KESİŞ 1 (Stop 2 p=0.198'de x=0 sol kenar tam görünür; Stop 3 p=0.250'de sağ kenar '(konuşsak)?' tam görünür!)
+      const opW1 = band(0.172, 0.192, 0.258, 0.280, p);
       setLayerOpacity(scWipe1, opW1);
       if (opW1 > 0.01) {
-        const t = invLerp(0.178, 0.278, p);
-        const startX = innerWidth * 0.18;
-        const endX = -Math.max(200, ride1.scrollWidth - innerWidth * 0.84);
-        ride1.style.transform = `translate3d(${lerp(startX, endX, t)}px, 0, 0)`;
+        const maxShift = Math.max(0, ride1.scrollWidth - innerWidth);
+        let x = 0;
+        if (p < 0.198) {
+          x = lerp(innerWidth * 0.28, 0, smooth(0.172, 0.198, p));
+        } else if (p <= 0.250) {
+          x = lerp(0, -maxShift, smooth(0.198, 0.250, p));
+        } else {
+          x = lerp(-maxShift, -maxShift - innerWidth * 0.24, invLerp(0.250, 0.280, p));
+        }
+        ride1.style.transform = `translate3d(${x}px, 0, 0)`;
       }
 
       // ---------------- SAHNE 3: DETERMİNİSTİK DİL & 8 BAYT (0.268 -> 0.472)
@@ -1618,14 +1632,17 @@
         llmCards.style.opacity = openT.toFixed(3);
       }
 
-      // ---------------- SAHNE 5: YATAY KESİŞ 2 (0.562 -> 0.648, dinamik scrollWidth)
-      const opW2 = band(0.562, 0.582, 0.628, 0.65, p);
+      // ---------------- SAHNE 5: YATAY KESİŞ 2 (Stop 8 p=0.602'de x=0 tam ortalı, hiçbir harf kesilmez!)
+      const opW2 = band(0.562, 0.584, 0.626, 0.648, p);
       setLayerOpacity(scWipe2, opW2);
       if (opW2 > 0.01) {
-        const t = invLerp(0.568, 0.642, p);
-        const startX = innerWidth * 0.22;
-        const endX = -Math.max(160, ride2.scrollWidth - innerWidth * 0.84);
-        ride2.style.transform = `translate3d(${lerp(startX, endX, t)}px, 0, 0)`;
+        let x = 0;
+        if (p < 0.602) {
+          x = lerp(innerWidth * 0.24, 0, smooth(0.562, 0.602, p));
+        } else {
+          x = lerp(0, -innerWidth * 0.24, smooth(0.602, 0.648, p));
+        }
+        ride2.style.transform = `translate3d(${x}px, 0, 0)`;
       }
 
       // ---------------- SAHNE 6: LANGGRAPH BİREYLER TAMBURU (0.635 -> 0.865)
@@ -1633,14 +1650,15 @@
       setLayerOpacity(scNodes, opNodes);
       if (opNodes > 0.01) {
         const nt = invLerp(0.674, 0.826, p) * 3; // 0..3 sürekli indeks
-        const vpHalf = (nodeVp.clientHeight || 500) * 0.5;
+        const vpHalf = (nodeVp.clientHeight || 480) * 0.5;
         const rowH = 112;
         const centerOffset = vpHalf - rowH * 0.5 - nt * rowH;
         nodeDrum.style.transform = `translate3d(0, ${centerOffset}px, 0)`;
         nodeRows.forEach((row, i) => {
           const dist = Math.abs(i - nt);
           const focus = clamp(1 - dist * 0.78, 0.14, 1);
-          const indent = clamp(1 - dist, 0, 1) * 68;
+          // Taban 54px boşluk + aktif satırda +28px = 82px -> '→' okuyla hiçbir zaman üst üste binmez!
+          const indent = 54 + clamp(1 - dist, 0, 1) * 28;
           row.style.opacity = focus.toFixed(3);
           row.style.transform = `translate3d(${indent}px, 0, 0)`;
         });
@@ -1679,7 +1697,7 @@
         magicRows.forEach((row, i) => {
           const dist = Math.abs(i - magicContinuous);
           const focus = clamp(1 - dist * 0.78, 0.14, 1);
-          const indent = clamp(1 - dist, 0, 1) * 76;
+          const indent = 56 + clamp(1 - dist, 0, 1) * 30;
           row.style.opacity = focus.toFixed(3);
           row.style.transform = `translate3d(${indent}px, 0, 0)`;
         });
@@ -1879,8 +1897,8 @@
     function tick(now) {
       const maxS = Math.max(1, document.documentElement.scrollHeight - innerHeight);
       const targetP = clamp(scrollY / maxS);
-      smoothP += (targetP - smoothP) * 0.12;
-      if (Math.abs(targetP - smoothP) < 0.00004) smoothP = targetP;
+      smoothP += (targetP - smoothP) * 0.16;
+      if (Math.abs(targetP - smoothP) < 0.00015) smoothP = targetP;
       renderTimeline(smoothP, now * 0.001);
       requestAnimationFrame(tick);
     }
